@@ -449,7 +449,7 @@ export function HomePage({
             </div>
           </div>
 
-          <div className="min-w-0 lg:col-span-6">
+          <div className="min-w-0 lg:col-span-6 lg:-mt-6 lg:pl-4">
             <AgentCoreScene className="mx-auto h-[380px] w-full max-w-[580px] sm:h-[480px] lg:h-[570px]" />
           </div>
         </section>

@@ -35,7 +35,7 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
-    camera.position.set(0.05, 0.02, 4.45);
+    camera.position.set(0, 0.0, 4.55);
 
     const heroGroup = new THREE.Group();
     scene.add(heroGroup);
@@ -146,10 +146,10 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
       side: THREE.DoubleSide,
     });
 
-    // Dedicated large 3:4 sculptural plane filling the Hero panel cleanly
+    // Dedicated large 3:4 sculptural plane positioned slightly right and upper inside the Hero panel
     const robotGeo = new THREE.PlaneGeometry(2.85, 3.8, 16, 16);
     const robotMesh = new THREE.Mesh(robotGeo, robotMat);
-    robotMesh.position.set(0.04, -0.02, 0);
+    robotMesh.position.set(0.18, 0.14, 0);
     heroGroup.add(robotMesh);
 
     let isDragging = false;
