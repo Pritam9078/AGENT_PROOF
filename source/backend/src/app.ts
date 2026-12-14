@@ -7,6 +7,7 @@ import { getDb } from "./database/client.js";
 import { AppError } from "./core/errors.js";
 import { attachActorContext } from "./api/authMiddleware.js";
 import { overviewRoutes } from "./api/overviewRoutes.js";
+import { authRoutes } from "./api/authRoutes.js";
 import { agentRoutes } from "./api/agentRoutes.js";
 import { workflowRoutes } from "./api/workflowRoutes.js";
 import { observabilityRoutes } from "./api/observabilityRoutes.js";
@@ -20,6 +21,21 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
     logger: opts.logger === false ? false : { level: env.LOG_LEVEL },
     trustProxy: true,
     bodyLimit: 1024 * 1024,
+  });
+
+  app.addContentTypeParser("application/json", { parseAs: "string" }, (_req, body, done) => {
+    const raw = typeof body === "string" ? body.trim() : "";
+    if (!raw) {
+      done(null, {});
+      return;
+    }
+    try {
+      done(null, JSON.parse(raw));
+    } catch (e: any) {
+      const err: any = new Error(e?.message ?? "Invalid JSON payload");
+      err.statusCode = 400;
+      done(err, undefined);
+    }
   });
 
   await app.register(cors, {
@@ -60,6 +76,9 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
     if (err?.statusCode === 429) {
       return reply.code(429).send({ error: "RATE_LIMITED", message: "Too many requests." });
     }
+    if (err?.statusCode === 400) {
+      return reply.code(400).send({ error: "BAD_REQUEST", message: err.message ?? "Bad request" });
+    }
     request.log.error({ err }, "Unhandled AgentProof API error");
     return reply.code(500).send({ error: "INTERNAL_ERROR", message: "Unexpected server error." });
   });
@@ -68,6 +87,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
     reply.code(404).send({ error: "NOT_FOUND", message: `No route for ${req.method} ${req.url}` });
   });
 
+  await app.register(authRoutes);
   await app.register(overviewRoutes);
   await app.register(agentRoutes);
   await app.register(workflowRoutes);

@@ -53,7 +53,13 @@ npm test
 npm run dev
 ```
 
-On first boot, `server.ts` automatically applies SQLite migrations (`001_schema.sql`) and seeds sample agents, workflows, traces, policies, and HITL approvals.
+On first boot, `server.ts` automatically applies database migrations (`001_schema.sql`) and seeds sample agents, workflows, traces, policies, HITL approvals, and RBAC operator accounts (demo login password: `AgentProof!2026`).
+
+### Demo RBAC Operator Accounts
+- **Admin:** `pritam@agentproof.dev` / `AgentProof!2026`
+- **Operator:** `elena@agentproof.dev` / `AgentProof!2026`
+- **Approver:** `marcus@agentproof.dev` / `AgentProof!2026`
+- **Auditor (Read-only):** `sora@agentproof.dev` / `AgentProof!2026`
 
 ### 2. Start Frontend Control Tower (`:5173`)
 
@@ -85,7 +91,7 @@ Open `http://localhost:5173` in your browser. Vite proxies `/api/*` requests dir
 - **Recommended Env Vars:**
   - `NODE_ENV=production`
   - **Persistent Database (Supabase PostgreSQL):** Set `DATABASE_URL` to your Supabase connection string (Session or Transaction Pooler URI). If `DATABASE_URL` is omitted, it falls back automatically to `DATABASE_PATH=/tmp/agentproof.db` (SQLite).
-  - **Live Groq AI:** Set `LLM_PROVIDER=groq` and `GROQ_API_KEY=gsk_...` (automatically maps seeded agents to `llama-3.3-70b-versatile` / `llama-3.1-8b-instant`). Leave blank to run in `simulator` mode.
+  - **Live Groq AI:** Set `LLM_PROVIDER=groq` and `GROQ_API_KEY=gsk_...` (routes to `openai/gpt-oss-20b`, `openai/gpt-oss-120b`, `qwen/qwen3.8-27b` via Groq Cloud). Leave blank to run in `simulator` mode.
 - Dynamic `*.vercel.app` origins are permitted by CORS out of the box.
 
 ### Frontend on Vercel (`source/frontend`)

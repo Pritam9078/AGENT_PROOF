@@ -231,13 +231,29 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 
 CREATE TABLE IF NOT EXISTS workspace_settings (
   workspace_id         TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
-  provider_mode        TEXT NOT NULL DEFAULT 'simulator', -- simulator | openai_compat
-  default_model        TEXT NOT NULL DEFAULT 'gpt-4o-mini',
-  api_endpoint         TEXT NOT NULL DEFAULT 'https://api.openai.com/v1',
+  provider_mode        TEXT NOT NULL DEFAULT 'simulator', -- simulator | groq | openai_compat
+  default_model        TEXT NOT NULL DEFAULT 'openai/gpt-oss-20b',
+  api_endpoint         TEXT NOT NULL DEFAULT 'https://api.groq.com/openai/v1',
   hitl_auto_escalate   INTEGER NOT NULL DEFAULT 1,
   notify_on_failure    INTEGER NOT NULL DEFAULT 1,
   notify_on_policy_hit INTEGER NOT NULL DEFAULT 1,
   notify_on_approval   INTEGER NOT NULL DEFAULT 1,
   retention_days       INTEGER NOT NULL DEFAULT 90,
   updated_at           TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS user_credentials (
+  user_id       TEXT PRIMARY KEY REFERENCES workspace_users(id) ON DELETE CASCADE,
+  password_hash TEXT NOT NULL,
+  salt          TEXT NOT NULL,
+  updated_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS auth_sessions (
+  id           TEXT PRIMARY KEY,
+  token_hash   TEXT NOT NULL UNIQUE,
+  user_id      TEXT NOT NULL REFERENCES workspace_users(id) ON DELETE CASCADE,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  expires_at   TEXT NOT NULL,
+  created_at   TEXT NOT NULL
 );

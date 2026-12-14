@@ -1,12 +1,31 @@
 import { getDb, type Db } from "./client.js";
 import { hoursAgoIso, minutesAgoIso } from "../core/time.js";
+import { hashPassword } from "../core/hash.js";
 import { appendAuditEvent } from "../services/governanceService.js";
 import { effectiveProviderMode, env } from "../config/env.js";
+
+async function ensureSeedCredentials(db: Db): Promise<void> {
+  const users = await db.all(`SELECT id FROM workspace_users`);
+  const ts = minutesAgoIso(1);
+  for (const u of users) {
+    const hasCred = await db.get(`SELECT user_id FROM user_credentials WHERE user_id = ?`, [u.id]);
+    if (!hasCred) {
+      const { hash, salt } = hashPassword("AgentProof!2026");
+      await db.run(
+        `INSERT INTO user_credentials (user_id, password_hash, salt, updated_at) VALUES (?, ?, ?, ?)`,
+        [u.id, hash, salt, ts],
+      );
+    }
+  }
+}
 
 export async function seedDatabase(dbInstance?: Db): Promise<void> {
   const db = dbInstance ?? getDb();
   const existing = await db.get(`SELECT COUNT(*) AS cnt FROM workspaces`);
-  if (existing && Number(existing.cnt) > 0) return;
+  if (existing && Number(existing.cnt) > 0) {
+    await ensureSeedCredentials(db);
+    return;
+  }
 
   const ws1 = "ws_core_ops";
   const ws2 = "ws_finops";
@@ -31,7 +50,7 @@ export async function seedDatabase(dbInstance?: Db): Promise<void> {
 
   const initialMode = effectiveProviderMode();
   const initialEndpoint = initialMode === "groq" ? "https://api.groq.com/openai/v1" : env.LLM_BASE_URL;
-  const initialModel = initialMode === "groq" ? "llama-3.3-70b-versatile" : env.LLM_DEFAULT_MODEL;
+  const initialModel = initialMode === "groq" ? "openai/gpt-oss-20b" : env.LLM_DEFAULT_MODEL;
   for (const ws of [ws1, ws2]) {
     await db.run(
       `INSERT INTO workspace_settings (workspace_id, provider_mode, default_model, api_endpoint, hitl_auto_escalate, notify_on_failure, notify_on_policy_hit, notify_on_approval, retention_days, updated_at)
@@ -53,6 +72,7 @@ export async function seedDatabase(dbInstance?: Db): Promise<void> {
       [id, ws, name, email, role, tOld],
     );
   }
+  await ensureSeedCredentials(db);
 
   const agents = [
     {

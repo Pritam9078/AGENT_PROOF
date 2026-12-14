@@ -51,7 +51,7 @@ export function SettingsPage({
   const [wsName, setWsName] = useState("");
   const [envName, setEnvName] = useState("production");
   const [providerMode, setProviderMode] = useState<"simulator" | "groq" | "openai_compat">("simulator");
-  const [defaultModel, setDefaultModel] = useState("gpt-4o-mini");
+  const [defaultModel, setDefaultModel] = useState("openai/gpt-oss-20b");
   const [apiEndpoint, setApiEndpoint] = useState("https://api.openai.com/v1");
   const [retentionDays, setRetentionDays] = useState("90");
   const [notifyFailure, setNotifyFailure] = useState(true);
@@ -251,13 +251,15 @@ export function SettingsPage({
                 setProviderMode(next);
                 if (next === "groq") {
                   setApiEndpoint("https://api.groq.com/openai/v1");
-                  if (defaultModel === "gpt-4o-mini") setDefaultModel("llama-3.3-70b-versatile");
+                  if (defaultModel === "gpt-4o-mini" || defaultModel === "llama-3.3-70b-versatile") {
+                    setDefaultModel("openai/gpt-oss-20b");
+                  }
                 }
               }}
               className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
             >
               <option value="simulator">Deterministic Simulator (Built-in)</option>
-              <option value="groq">Groq Cloud (Llama 3.3 / 3.1 — Fast & Free Tier)</option>
+              <option value="groq">Groq Cloud (openai/gpt-oss-20b &amp; 120b — Fast Live Runtime)</option>
               <option value="openai_compat">OpenAI-Compatible Live Provider</option>
             </select>
           </div>

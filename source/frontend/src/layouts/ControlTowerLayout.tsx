@@ -6,13 +6,15 @@ import {
   CheckSquare,
   GitBranch,
   LayoutDashboard,
+  LogOut,
   Menu,
   Settings,
   ShieldCheck,
   X,
 } from "lucide-react";
 import { BrandLogo, cn, PillButton } from "@/components/ap/Kit";
-import type { RoleName, Workspace } from "@/types";
+import type { AuthenticatedUser } from "@/services/api";
+import type { Workspace } from "@/types";
 
 export type NavKey =
   | "overview"
@@ -37,8 +39,8 @@ export function ControlTowerLayout({
   workspaces,
   workspaceId,
   onChangeWorkspace,
-  role,
-  onChangeRole,
+  user,
+  onLogout,
   pendingApprovalsCount,
   runtimeMode,
   children,
@@ -48,8 +50,8 @@ export function ControlTowerLayout({
   workspaces: Workspace[];
   workspaceId: string;
   onChangeWorkspace: (wsId: string) => void;
-  role: RoleName;
-  onChangeRole: (r: RoleName) => void;
+  user: AuthenticatedUser;
+  onLogout: () => void;
   pendingApprovalsCount: number;
   runtimeMode: string;
   children: ReactNode;
@@ -227,21 +229,20 @@ export function ControlTowerLayout({
                 </PillButton>
               )}
 
-              <label className="sr-only" htmlFor="role-select">
-                Operator Role
-              </label>
-              <select
-                id="role-select"
-                value={role}
-                onChange={(e) => onChangeRole(e.target.value as RoleName)}
-                className="h-9 rounded-full border bg-card px-3 text-xs font-medium text-foreground capitalize outline-none focus:ring-2 focus:ring-ring"
-                title="Switch active RBAC operator role"
+              <div
+                className="flex h-9 items-center gap-2 rounded-full border bg-card px-3 text-xs"
+                title={user.email}
               >
-                <option value="admin">Role: Admin</option>
-                <option value="operator">Role: Operator</option>
-                <option value="approver">Role: Approver</option>
-                <option value="auditor">Role: Auditor (Read-only)</option>
-              </select>
+                <span className="font-medium text-foreground">{user.name}</span>
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                  {user.role}
+                </span>
+              </div>
+
+              <PillButton variant="outline" size="sm" onClick={onLogout} aria-label="Sign out">
+                <LogOut className="size-3.5" />
+                Sign Out
+              </PillButton>
             </div>
           </div>
         </header>

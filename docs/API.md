@@ -2,10 +2,18 @@
 
 Base URL: `http://localhost:4000/api/v1`
 
-Context Headers (optional in local mode, defaulted cleanly by middleware):
-- `x-workspace-id`: Workspace ID (default `ws_core_ops`)
-- `x-operator-role`: `admin | operator | approver | auditor`
-- `x-operator-name`: Operator display name
+Authentication & Context Headers:
+- `Authorization: Bearer <token>` (obtained from `POST /api/v1/auth/login` or `POST /api/v1/auth/register`)
+- `x-workspace-id`: Optional active workspace override (`ws_core_ops`, `ws_sandbox`)
+
+## Authentication Endpoints
+
+| Method | Path | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/auth/login` | Public | Verify email + scrypt password and issue 24h Bearer session token |
+| `POST` | `/api/v1/auth/register` | Public | Register a new workspace operator account and issue session token |
+| `POST` | `/api/v1/auth/logout` | Public | Revoke current Bearer session token |
+| `GET` | `/api/v1/auth/me` | Authenticated | Return active operator profile and RBAC capabilities |
 
 ## Endpoints
 
@@ -32,7 +40,7 @@ Context Headers (optional in local mode, defaulted cleanly by middleware):
 | `GET` | `/api/v1/approvals` | `approvals.view` | List HITL approval requests (`?status=pending\|approved\|rejected\|all`) |
 | `POST` | `/api/v1/approvals/:approvalId/decide` | `approvals.decide` | Approve (resuming paused workflow) or reject action |
 | `GET` | `/api/v1/analytics` | `analytics.view` | Agent comparison, success rates, model costs, failure breakdown |
-| `GET` | `/api/v1/workspaces` | Public | List available workspaces |
+| `GET` | `/api/v1/workspaces` | Authenticated | List available workspaces |
 | `GET` | `/api/v1/settings` | `settings.view` | Workspace config, provider status, and operator roster |
 | `PATCH` | `/api/v1/settings` | `settings.manage` | Update workspace, provider mode, retention, and notifications |
 | `POST` | `/api/v1/settings/users` | `settings.manage` | Add workspace operator |

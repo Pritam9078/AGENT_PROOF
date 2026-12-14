@@ -1,5 +1,6 @@
 import { getDb } from "../database/client.js";
 import { env } from "../config/env.js";
+import { hashPassword } from "../core/hash.js";
 import { newId } from "../core/ids.js";
 import { nowIso } from "../core/time.js";
 import { notFound } from "../core/errors.js";
@@ -113,10 +114,18 @@ export async function addWorkspaceUser(
 ) {
   const db = getDb();
   const id = newId("usr");
+  const ts = nowIso();
   await db.run(
     `INSERT INTO workspace_users (id, workspace_id, name, email, role, status, created_at)
      VALUES (?, ?, ?, ?, ?, 'active', ?)`,
-    [id, workspaceId, input.name, input.email.toLowerCase(), input.role, nowIso()],
+    [id, workspaceId, input.name, input.email.toLowerCase(), input.role, ts],
+  );
+
+  const { hash, salt } = hashPassword("AgentProof!2026");
+  await db.run(
+    `INSERT INTO user_credentials (user_id, password_hash, salt, updated_at)
+     VALUES (?, ?, ?, ?)`,
+    [id, hash, salt, ts],
   );
 
   await appendAuditEvent({

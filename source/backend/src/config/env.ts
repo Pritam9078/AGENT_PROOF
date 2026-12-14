@@ -15,7 +15,7 @@ const EnvSchema = z.object({
   GROQ_API_KEY: z.string().optional().default(""),
   LLM_API_KEY: z.string().optional().default(""),
   LLM_BASE_URL: z.string().default("https://api.openai.com/v1"),
-  LLM_DEFAULT_MODEL: z.string().default("llama-3.3-70b-versatile"),
+  LLM_DEFAULT_MODEL: z.string().default("openai/gpt-oss-20b"),
 });
 
 export const env = EnvSchema.parse(process.env);

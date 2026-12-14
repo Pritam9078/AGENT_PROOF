@@ -30,7 +30,7 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
   const [name, setName] = useState("");
   const [roleTitle, setRoleTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [modelName, setModelName] = useState("gpt-4o-mini");
+  const [modelName, setModelName] = useState("openai/gpt-oss-20b");
   const [capsText, setCapsText] = useState("task_planning, data_synthesis");
   const [toolsText, setToolsText] = useState("query_knowledge, verify_policy");
   const [maxTokens, setMaxTokens] = useState("10000");
@@ -39,7 +39,7 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
 
   // Version bump form state
   const [newVer, setNewVer] = useState("");
-  const [newModel, setNewModel] = useState("gpt-4o");
+  const [newModel, setNewModel] = useState("openai/gpt-oss-120b");
   const [changelog, setChangelog] = useState("");
 
   const load = () => {
@@ -292,8 +292,9 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
                 onChange={(e) => setModelName(e.target.value)}
                 className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
               >
-                <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile (Groq)</option>
-                <option value="llama-3.1-8b-instant">llama-3.1-8b-instant (Groq)</option>
+                <option value="openai/gpt-oss-20b">openai/gpt-oss-20b (Groq Fast)</option>
+                <option value="openai/gpt-oss-120b">openai/gpt-oss-120b (Groq Reasoning)</option>
+                <option value="qwen/qwen3.8-27b">qwen/qwen3.8-27b (Groq)</option>
                 <option value="gpt-4o-mini">gpt-4o-mini</option>
                 <option value="gpt-4o">gpt-4o</option>
                 <option value="claude-3-5-sonnet">claude-3-5-sonnet</option>
@@ -411,8 +412,9 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
                   onChange={(e) => setNewModel(e.target.value)}
                   className="h-9 rounded-xl border bg-background px-3 text-xs"
                 >
-                  <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile (Groq)</option>
-                  <option value="llama-3.1-8b-instant">llama-3.1-8b-instant (Groq)</option>
+                  <option value="openai/gpt-oss-20b">openai/gpt-oss-20b (Groq Fast)</option>
+                  <option value="openai/gpt-oss-120b">openai/gpt-oss-120b (Groq Reasoning)</option>
+                  <option value="qwen/qwen3.8-27b">qwen/qwen3.8-27b (Groq)</option>
                   <option value="gpt-4o-mini">gpt-4o-mini</option>
                   <option value="gpt-4o">gpt-4o</option>
                   <option value="claude-3-5-sonnet">claude-3-5-sonnet</option>
