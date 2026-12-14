@@ -22,6 +22,7 @@ import {
   Users,
 } from "lucide-react";
 import { BrandLogo, PillButton, SeverityBadge, StatusBadge } from "@/components/ap/Kit";
+import { AgentCoreScene } from "@/components/ap/AgentCoreScene";
 import { Footer } from "@/components/ap/Footer";
 import type { NavKey } from "@/layouts/ControlTowerLayout";
 import { publicGuardrailScan } from "@/services/api";
@@ -316,9 +317,9 @@ export function HomePage({
       </header>
 
       <main className="relative z-10 mx-auto max-w-6xl px-4 pb-16 pt-10 sm:px-6">
-        {/* Hero Section */}
-        <section className="grid items-center gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-7">
+        {/* Hero Section — Left Narrative + Free-Floating 3D AgentProof Core */}
+        <section className="grid items-center gap-6 lg:grid-cols-12">
+          <div className="lg:col-span-6">
             <div className="inline-flex items-center gap-2 rounded-full border bg-card/80 px-3.5 py-1 text-xs font-medium text-muted-foreground backdrop-blur">
               <span className="size-2 rounded-full bg-[var(--risk-ok)]" />
               Agent Control Tower · Unified Orchestration, Observability &amp; Governance
@@ -341,99 +342,128 @@ export function HomePage({
                 <ArrowRight className="size-4" />
               </PillButton>
               <a
-                href="#pipeline"
+                href="#guardrail-demo"
                 className="inline-flex items-center gap-2 rounded-full border bg-card px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary"
               >
                 <ShieldAlert className="size-4 text-primary" />
-                Explore 5-Stage Pipeline
+                Try Live Guardrail
               </a>
             </div>
 
             <div className="mt-8 grid grid-cols-2 gap-4 border-t pt-6 text-xs sm:grid-cols-4">
               <div>
                 <div className="font-display text-lg font-medium text-foreground">Groq + Sim</div>
-                <div className="text-muted-foreground">Live LLM &amp; deterministic offline runtime</div>
+                <div className="text-muted-foreground">Live LLM &amp; offline mode</div>
               </div>
               <div>
                 <div className="font-display text-lg font-medium text-foreground">9 Modules</div>
-                <div className="text-muted-foreground">Orchestration, Evals, HITL &amp; Admin</div>
+                <div className="text-muted-foreground">Control plane &amp; Evals</div>
               </div>
               <div>
                 <div className="font-display text-lg font-medium text-foreground">4 RBAC Roles</div>
-                <div className="text-muted-foreground">Tenant-isolated server permissions</div>
+                <div className="text-muted-foreground">Tenant-isolated access</div>
               </div>
               <div>
                 <div className="font-display text-lg font-medium text-foreground">NIST PQC</div>
-                <div className="text-muted-foreground">SHA-256 + SHA3-512, ML-DSA-65, ML-KEM</div>
+                <div className="text-muted-foreground">SHA3-512 + ML-DSA/KEM</div>
               </div>
             </div>
           </div>
 
-          {/* Interactive Guardrail Demo Card */}
-          <div id="guardrail-demo" className="rounded-3xl border bg-card/90 p-6 shadow-sm backdrop-blur lg:col-span-5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                <Bot className="size-4 text-primary" />
+          <div className="lg:col-span-6">
+            <AgentCoreScene className="mx-auto h-[340px] w-full max-w-[520px] sm:h-[420px] lg:h-[470px]" />
+          </div>
+        </section>
+
+        {/* Dedicated Live Pre-Execution Guardrail Scanner Section */}
+        <section id="guardrail-demo" className="mt-16 rounded-3xl border bg-card/90 p-6 shadow-xs backdrop-blur sm:p-8">
+          <div className="grid items-center gap-8 lg:grid-cols-12">
+            <div className="space-y-4 lg:col-span-5">
+              <div className="inline-flex items-center gap-2 rounded-full border bg-secondary/50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <Bot className="size-3.5 text-primary" />
                 Live Pre-Execution Guardrail
               </div>
-              {scanResult && <StatusBadge status={scanResult.verdict === "clean" ? "allow" : "blocked"} />}
-            </div>
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              Test a normal task, a prompt injection bypass, or an API key leak directly against AgentProof’s live
-              scanner:
-            </p>
-
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {SCAN_PRESETS.map((p) => (
-                <button
-                  key={p.label}
-                  type="button"
-                  onClick={() => {
-                    setPrompt(p.prompt);
-                    runPreviewScan(p.prompt);
-                  }}
-                  className="rounded-full border bg-secondary/50 px-3 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-secondary cursor-pointer"
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
-
-            <form onSubmit={handleSubmit} className="mt-3 space-y-3">
-              <textarea
-                rows={3}
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                aria-label="Test prompt guardrail input"
-                className="w-full rounded-2xl border bg-background p-3 text-xs outline-none focus:ring-2 focus:ring-ring"
-              />
-              <PillButton type="submit" disabled={scanning} className="w-full justify-center">
-                <ShieldCheck className="size-4" />
-                {scanning ? "Scanning Payload…" : "Scan Prompt Before Execution"}
-              </PillButton>
-            </form>
-
-            {scanResult && (
-              <div className="mt-4 rounded-2xl border bg-secondary/40 p-3.5 text-xs space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold uppercase tracking-wide text-foreground">
-                    Verdict: {scanResult.verdict}
-                  </span>
-                  <SeverityBadge severity={(scanResult.riskLevel as any) || "low"} />
-                </div>
-                <p className="text-muted-foreground">{scanResult.summary}</p>
-                {scanResult.findings.length > 0 && (
-                  <div className="space-y-1 pt-1">
-                    {scanResult.findings.map((f, idx) => (
-                      <div key={idx} className="flex items-center justify-between rounded-xl border bg-card px-2.5 py-1.5">
-                        <span className="font-medium text-foreground">{f.rule}</span>
-                        <span className="mono text-[11px] text-muted-foreground">{f.matchedSnippet}</span>
-                      </div>
-                    ))}
+              <h2 className="font-display text-2xl font-medium tracking-tight text-foreground">
+                Intercept prompt injections &amp; secret leaks before an LLM ever sees them
+              </h2>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Every workflow input and Agent Sandbox prompt passes through AgentProof’s deterministic scanner prior to
+                inference or tool execution.
+              </p>
+              <div className="space-y-2 text-xs">
+                {[
+                  "Blocks instruction overrides & HITL governance bypass attempts",
+                  "Detects Groq, OpenAI, GitHub, AWS keys, Postgres URIs & private keys",
+                  "Flags PII patterns (SSNs, card numbers) & logs findings on the audit trail",
+                ].map((line) => (
+                  <div key={line} className="flex items-start gap-2 text-foreground">
+                    <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-[var(--risk-ok)]" />
+                    <span>{line}</span>
                   </div>
-                )}
+                ))}
               </div>
-            )}
+            </div>
+
+            <div className="rounded-2xl border bg-background/80 p-5 lg:col-span-7">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Interactive Guardrail Playground
+                </span>
+                {scanResult && <StatusBadge status={scanResult.verdict === "clean" ? "allow" : "blocked"} />}
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {SCAN_PRESETS.map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    onClick={() => {
+                      setPrompt(p.prompt);
+                      runPreviewScan(p.prompt);
+                    }}
+                    className="rounded-full border bg-card px-3 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-secondary cursor-pointer"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+
+              <form onSubmit={handleSubmit} className="mt-3 space-y-3">
+                <textarea
+                  rows={3}
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  aria-label="Test prompt guardrail input"
+                  className="w-full rounded-2xl border bg-card p-3 text-xs outline-none focus:ring-2 focus:ring-ring"
+                />
+                <PillButton type="submit" disabled={scanning} className="w-full justify-center">
+                  <ShieldCheck className="size-4" />
+                  {scanning ? "Scanning Payload…" : "Scan Prompt Before Execution"}
+                </PillButton>
+              </form>
+
+              {scanResult && (
+                <div className="mt-4 space-y-2 rounded-2xl border bg-secondary/40 p-3.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold uppercase tracking-wide text-foreground">
+                      Verdict: {scanResult.verdict}
+                    </span>
+                    <SeverityBadge severity={(scanResult.riskLevel as any) || "low"} />
+                  </div>
+                  <p className="text-muted-foreground">{scanResult.summary}</p>
+                  {scanResult.findings.length > 0 && (
+                    <div className="space-y-1 pt-1">
+                      {scanResult.findings.map((f, idx) => (
+                        <div key={idx} className="flex items-center justify-between rounded-xl border bg-card px-2.5 py-1.5">
+                          <span className="font-medium text-foreground">{f.rule}</span>
+                          <span className="mono text-[11px] text-muted-foreground">{f.matchedSnippet}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </section>
 
