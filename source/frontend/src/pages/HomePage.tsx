@@ -108,9 +108,9 @@ export function HomePage({
     <div className="relative min-h-screen bg-background text-foreground">
       <div className="aurora-glow h-[34rem]" />
 
-      {/* Header */}
-      <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+      {/* Header — seamlessly blended over the hero aurora glow */}
+      <header className="relative z-20">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <BrandLogo />
           <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
             <a href="#guardrail-demo" className="hover:text-foreground transition-colors">
