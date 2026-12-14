@@ -6,6 +6,14 @@ import { notFound } from "../core/errors.js";
 import type { PolicyRule, RiskLevel } from "../governance/policyEngine.js";
 
 const GENESIS_HASH = "0".repeat(64);
+const auditWriteQueues = new Map<string, Promise<unknown>>();
+
+function runSerializedAudit<T>(workspaceId: string, fn: () => Promise<T>): Promise<T> {
+  const prev = auditWriteQueues.get(workspaceId) ?? Promise.resolve();
+  const next = prev.catch(() => {}).then(fn);
+  auditWriteQueues.set(workspaceId, next);
+  return next;
+}
 
 export async function appendAuditEvent(params: {
   workspaceId: string;
@@ -18,53 +26,55 @@ export async function appendAuditEvent(params: {
   detail?: Record<string, unknown>;
   createdAt?: string;
 }) {
-  const db = getDb();
-  const last = await db.get(
-    `SELECT seq, event_hash FROM audit_logs WHERE workspace_id = ? ORDER BY seq DESC LIMIT 1`,
-    [params.workspaceId],
-  );
+  return runSerializedAudit(params.workspaceId, async () => {
+    const db = getDb();
+    const last = await db.get(
+      `SELECT seq, event_hash FROM audit_logs WHERE workspace_id = ? ORDER BY seq DESC LIMIT 1`,
+      [params.workspaceId],
+    );
 
-  const seq = last ? Number(last.seq) + 1 : 1;
-  const prevHash = last ? String(last.event_hash) : GENESIS_HASH;
-  const createdAt = params.createdAt ?? nowIso();
-  const detail = params.detail ?? {};
-  const id = newId("aud");
+    const seq = last ? Number(last.seq) + 1 : 1;
+    const prevHash = last ? String(last.event_hash) : GENESIS_HASH;
+    const createdAt = params.createdAt ?? nowIso();
+    const detail = params.detail ?? {};
+    const id = newId("aud");
 
-  const eventHash = computeAuditHash(prevHash, {
-    id,
-    workspaceId: params.workspaceId,
-    seq,
-    actorType: params.actorType,
-    actorName: params.actorName,
-    action: params.action,
-    resourceType: params.resourceType,
-    resourceId: params.resourceId,
-    outcome: params.outcome,
-    detail,
-    createdAt,
-  });
-
-  await db.run(
-    `INSERT INTO audit_logs (id, workspace_id, seq, actor_type, actor_name, action, resource_type, resource_id, outcome, detail_json, prev_hash, event_hash, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
+    const eventHash = computeAuditHash(prevHash, {
       id,
-      params.workspaceId,
+      workspaceId: params.workspaceId,
       seq,
-      params.actorType,
-      params.actorName,
-      params.action,
-      params.resourceType,
-      params.resourceId,
-      params.outcome,
-      JSON.stringify(detail),
-      prevHash,
-      eventHash,
+      actorType: params.actorType,
+      actorName: params.actorName,
+      action: params.action,
+      resourceType: params.resourceType,
+      resourceId: params.resourceId,
+      outcome: params.outcome,
+      detail,
       createdAt,
-    ],
-  );
+    });
 
-  return { id, seq, prevHash, eventHash, createdAt };
+    await db.run(
+      `INSERT INTO audit_logs (id, workspace_id, seq, actor_type, actor_name, action, resource_type, resource_id, outcome, detail_json, prev_hash, event_hash, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        params.workspaceId,
+        seq,
+        params.actorType,
+        params.actorName,
+        params.action,
+        params.resourceType,
+        params.resourceId,
+        params.outcome,
+        JSON.stringify(detail),
+        prevHash,
+        eventHash,
+        createdAt,
+      ],
+    );
+
+    return { id, seq, prevHash, eventHash, createdAt };
+  });
 }
 
 export async function verifyAuditChain(workspaceId: string) {

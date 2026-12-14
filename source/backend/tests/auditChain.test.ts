@@ -39,4 +39,23 @@ describe("Hash-Chained Audit Integrity", () => {
     expect(res.valid).toBe(false);
     expect(res.brokenAtSeq).toBe(1);
   });
+
+  it("serializes concurrent audit writes cleanly without seq collision", async () => {
+    await Promise.all(
+      Array.from({ length: 10 }, (_, idx) =>
+        appendAuditEvent({
+          workspaceId: "ws_core_ops",
+          actorType: "user",
+          actorName: "Pritam Das",
+          action: `concurrent.op.${idx}`,
+          resourceType: "agent",
+          resourceId: "agt_planner",
+          outcome: "allow",
+        }),
+      ),
+    );
+    const res = await verifyAuditChain("ws_core_ops");
+    expect(res.valid).toBe(true);
+    expect(res.checkedCount).toBeGreaterThanOrEqual(13);
+  });
 });

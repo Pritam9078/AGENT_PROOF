@@ -165,6 +165,7 @@ export function AdminPage({
       toast.success(`Created workspace "${created.name}" (${created.environment})`);
       setWsOpen(false);
       setWsName("");
+      setData((prev) => (prev ? { ...prev, workspaces: [...prev.workspaces, created] } : prev));
       onWorkspacesUpdated();
       load();
     } catch (err: any) {
