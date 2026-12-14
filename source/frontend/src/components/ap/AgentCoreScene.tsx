@@ -35,25 +35,25 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
-    camera.position.set(0, 0.02, 5.25);
+    camera.position.set(0, 0.04, 5.75);
 
     const heroGroup = new THREE.Group();
     scene.add(heroGroup);
 
     // Subtle 3D orbital governance rings behind the cyborg silhouette (AgentProof palette)
     const backArcA = new THREE.Mesh(
-      new THREE.TorusGeometry(1.75, 0.013, 14, 112),
-      new THREE.MeshBasicMaterial({ color: 0x8da6f4, transparent: true, opacity: 0.42 }),
+      new THREE.TorusGeometry(1.48, 0.012, 14, 112),
+      new THREE.MeshBasicMaterial({ color: 0x8da6f4, transparent: true, opacity: 0.44 }),
     );
-    backArcA.position.set(0.08, 0.08, -0.45);
+    backArcA.position.set(0.05, 0.08, -0.45);
     backArcA.rotation.set(0.45, -0.35, 0.28);
     heroGroup.add(backArcA);
 
     const backArcB = new THREE.Mesh(
-      new THREE.TorusGeometry(2.04, 0.01, 14, 112),
-      new THREE.MeshBasicMaterial({ color: 0xa99af6, transparent: true, opacity: 0.32 }),
+      new THREE.TorusGeometry(1.72, 0.009, 14, 112),
+      new THREE.MeshBasicMaterial({ color: 0xa99af6, transparent: true, opacity: 0.34 }),
     );
-    backArcB.position.set(0.08, 0.08, -0.58);
+    backArcB.position.set(0.05, 0.08, -0.58);
     backArcB.rotation.set(-0.55, 0.3, -0.42);
     heroGroup.add(backArcB);
 
@@ -166,7 +166,8 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
                       + brandRim * fresnel * rimStrength * (0.45 + 0.55 * d)
                       + brandRim * scanBand * 0.14 * (0.35 + 0.65 * d);
 
-        gl_FragColor = vec4(litColor, texColor.a);
+        float bottomFade = smoothstep(0.0, 0.085, vUv.y);
+        gl_FragColor = vec4(litColor, texColor.a * bottomFade);
       }
     `;
 
