@@ -455,7 +455,7 @@ export function HomePage({
           </div>
 
           <div className="min-w-0 lg:col-span-6">
-            <AgentCoreScene className="mx-auto h-[340px] w-full max-w-[540px] sm:h-[430px] lg:h-[510px]" />
+            <AgentCoreScene className="mx-auto h-[380px] w-full max-w-[580px] sm:h-[480px] lg:h-[570px]" />
           </div>
         </section>
 

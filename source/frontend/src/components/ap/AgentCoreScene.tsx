@@ -5,11 +5,11 @@ const CYBORG_COLOR_URL = "/assets/cyborg-color.webp";
 const CYBORG_DEPTH_URL = "/assets/cyborg-depth.png";
 
 /**
- * Interactive 3D Cyborg Hero Visual tuned to AgentProof's brand palette:
- * - Volumetric 3D depth-displacement relief shader with cool titanium grading
- * - Periwinkle (#8DA6F4) + Lavender (#A99AF6) Fresnel rim lighting & animated neural scan pulse
- * - Floating 3D background halo rings & ambient telemetry particles behind the cyborg silhouette
- * - Smooth cursor parallax, drag-to-tilt, and non-blocking scroll
+ * Dedicated AgentProof 3D Cyborg Hero Visual:
+ * - Clean, standalone volumetric 3D relief cyborg (no orbital rings or clutter)
+ * - Monochrome obsidian-black & titanium-white contrast tuned with subtle
+ *   AgentProof periwinkle (#8DA6F4) + lavender (#A99AF6) studio rim & specular accents
+ * - Smooth breathing cadence, subtle armor scan shimmer, cursor parallax & drag-to-tilt
  */
 export function AgentCoreScene({ className = "" }: { className?: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -35,52 +35,11 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
-    camera.position.set(0, 0.04, 5.75);
+    camera.position.set(0.05, 0.02, 4.45);
 
     const heroGroup = new THREE.Group();
     scene.add(heroGroup);
 
-    // Subtle 3D orbital governance rings behind the cyborg silhouette (AgentProof palette)
-    const backArcA = new THREE.Mesh(
-      new THREE.TorusGeometry(1.48, 0.012, 14, 112),
-      new THREE.MeshBasicMaterial({ color: 0x8da6f4, transparent: true, opacity: 0.44 }),
-    );
-    backArcA.position.set(0.05, 0.08, -0.45);
-    backArcA.rotation.set(0.45, -0.35, 0.28);
-    heroGroup.add(backArcA);
-
-    const backArcB = new THREE.Mesh(
-      new THREE.TorusGeometry(1.72, 0.009, 14, 112),
-      new THREE.MeshBasicMaterial({ color: 0xa99af6, transparent: true, opacity: 0.34 }),
-    );
-    backArcB.position.set(0.05, 0.08, -0.58);
-    backArcB.rotation.set(-0.55, 0.3, -0.42);
-    heroGroup.add(backArcB);
-
-    // Floating ambient telemetry motes in brand periwinkle & lavender
-    const moteCount = 28;
-    const motePositions = new Float32Array(moteCount * 3);
-    const moteSpeeds = new Float32Array(moteCount);
-    for (let i = 0; i < moteCount; i++) {
-      const ang = (i / moteCount) * Math.PI * 2 + (i % 3) * 0.4;
-      const rad = 1.15 + (i % 5) * 0.24;
-      motePositions[i * 3] = Math.cos(ang) * rad;
-      motePositions[i * 3 + 1] = -1.6 + ((i * 0.37) % 3.2);
-      motePositions[i * 3 + 2] = -0.35 - (i % 4) * 0.12;
-      moteSpeeds[i] = 0.18 + (i % 4) * 0.07;
-    }
-    const moteGeo = new THREE.BufferGeometry();
-    moteGeo.setAttribute("position", new THREE.BufferAttribute(motePositions, 3));
-    const moteMat = new THREE.PointsMaterial({
-      color: 0x7c97f8,
-      size: 0.048,
-      transparent: true,
-      opacity: 0.65,
-    });
-    const motes = new THREE.Points(moteGeo, moteMat);
-    heroGroup.add(motes);
-
-    // Load Cyborg RGBA + Depth Map Textures
     const loader = new THREE.TextureLoader();
     const colorTex = loader.load(CYBORG_COLOR_URL);
     colorTex.colorSpace = THREE.SRGBColorSpace;
@@ -94,9 +53,9 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
     const uniforms = {
       uColorMap: { value: colorTex },
       uDepthMap: { value: depthTex },
-      uDepthScale: { value: 0.62 },
-      uLightDir: { value: new THREE.Vector3(-0.45, 0.55, 0.75).normalize() },
-      uRimIntensity: { value: 0.42 },
+      uDepthScale: { value: 0.64 },
+      uLightDir: { value: new THREE.Vector3(-0.48, 0.58, 0.72).normalize() },
+      uRimIntensity: { value: 0.46 },
       uTime: { value: 0.0 },
       uParallax: { value: new THREE.Vector2(0, 0) },
       uHover: { value: 0.0 },
@@ -128,7 +87,7 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
 
       void main() {
         float baseDepth = texture2D(uDepthMap, vUv).r;
-        vec2 pUv = clamp(vUv + uParallax * (baseDepth * uDepthScale * 0.09), 0.001, 0.999);
+        vec2 pUv = clamp(vUv + uParallax * (baseDepth * uDepthScale * 0.088), 0.001, 0.999);
         float d = texture2D(uDepthMap, pUv).r;
 
         vec4 texColor = texture2D(uColorMap, pUv);
@@ -146,27 +105,34 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
 
         float diff = max(dot(n, lightDir), 0.0);
         vec3 halfVec = normalize(lightDir + viewDir);
-        float spec = pow(max(dot(n, halfVec), 0.0), 44.0);
-        float fresnel = pow(1.0 - max(dot(n, viewDir), 0.0), 2.6);
+        float spec = pow(max(dot(n, halfVec), 0.0), 48.0);
+        float fresnel = pow(1.0 - max(dot(n, viewDir), 0.0), 2.5);
 
-        // Brand-aligned cool titanium-indigo color grade (harmonizes with #8DA6F4 / #A99AF6)
-        vec3 cooled = texColor.rgb * vec3(0.91, 0.94, 1.04);
+        // Crisp Black & White monochrome grade (eliminates muddy warm/peach hues)
+        // blended subtly with cool AgentProof titanium-white highlights
+        float lum = dot(texColor.rgb, vec3(0.299, 0.587, 0.114));
+        float contrasted = smoothstep(0.05, 0.94, lum);
+        vec3 monochrome = mix(vec3(0.04, 0.05, 0.09), vec3(0.97, 0.98, 1.0), contrasted);
+        // Preserve tiny touch of original detail while staying strictly B&W + brand cool
+        vec3 baseTone = mix(monochrome, texColor.rgb * vec3(0.92, 0.95, 1.04), 0.28);
 
-        // Animated neural scan wave sweeping gently across armor/visor contours
-        float scanPos = fract(uTime * 0.22);
-        float scanBand = exp(-pow((pUv.y - (1.0 - scanPos)) * 9.5, 2.0));
-        float pulse = 0.5 + 0.5 * sin(uTime * 2.1);
+        // Animated brand telemetry shimmer across visor & hydraulic ridges
+        float scanPos = fract(uTime * 0.20);
+        float scanBand = exp(-pow((pUv.y - (1.0 - scanPos)) * 10.0, 2.0));
+        float pulse = 0.5 + 0.5 * sin(uTime * 2.0);
 
-        // Dual-brand rim accent: periwinkle blue (#8DA6F4) + lavender (#A99AF6)
-        vec3 brandRim = mix(vec3(0.553, 0.651, 0.957), vec3(0.663, 0.604, 0.965), clamp(pUv.x + 0.15 * sin(uTime), 0.0, 1.0));
-        float rimStrength = uRimIntensity * (1.0 + 0.35 * uHover + 0.18 * pulse);
+        // Brand Accent Gradient: Periwinkle (#8DA6F4) + Lavender (#A99AF6)
+        vec3 periwinkle = vec3(0.553, 0.651, 0.957);
+        vec3 lavender = vec3(0.663, 0.604, 0.965);
+        vec3 brandRim = mix(periwinkle, lavender, clamp(1.0 - pUv.y + 0.12 * sin(uTime * 0.8), 0.0, 1.0));
+        float rimStrength = uRimIntensity * (1.0 + 0.35 * uHover + 0.16 * pulse);
 
-        vec3 litColor = cooled * (0.90 + 0.16 * diff)
-                      + vec3(0.86, 0.91, 1.0) * spec * 0.18 * d
-                      + brandRim * fresnel * rimStrength * (0.45 + 0.55 * d)
-                      + brandRim * scanBand * 0.14 * (0.35 + 0.65 * d);
+        vec3 litColor = baseTone * (0.90 + 0.18 * diff)
+                      + mix(vec3(1.0), periwinkle, 0.25) * spec * 0.24 * d
+                      + brandRim * fresnel * rimStrength * (0.42 + 0.58 * d)
+                      + brandRim * scanBand * 0.12 * (0.35 + 0.65 * d);
 
-        float bottomFade = smoothstep(0.0, 0.085, vUv.y);
+        float bottomFade = smoothstep(0.0, 0.075, vUv.y);
         gl_FragColor = vec4(litColor, texColor.a * bottomFade);
       }
     `;
@@ -180,12 +146,12 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
       side: THREE.DoubleSide,
     });
 
-    const robotGeo = new THREE.PlaneGeometry(2.78, 3.7, 16, 16);
+    // Dedicated large 3:4 sculptural plane filling the Hero panel cleanly
+    const robotGeo = new THREE.PlaneGeometry(2.85, 3.8, 16, 16);
     const robotMesh = new THREE.Mesh(robotGeo, robotMat);
-    robotMesh.position.set(0, -0.06, 0);
+    robotMesh.position.set(0.04, -0.02, 0);
     heroGroup.add(robotMesh);
 
-    // Interactive cursor parallax + drag-to-tilt
     let isDragging = false;
     let prevX = 0;
     let prevY = 0;
@@ -216,8 +182,8 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
       prevX = e.clientX;
       prevY = e.clientY;
 
-      targetDragRotY = Math.max(-0.32, Math.min(0.32, targetDragRotY + dx * 0.004));
-      targetDragRotX = Math.max(-0.2, Math.min(0.2, targetDragRotX + dy * 0.004));
+      targetDragRotY = Math.max(-0.28, Math.min(0.28, targetDragRotY + dx * 0.004));
+      targetDragRotX = Math.max(-0.18, Math.min(0.18, targetDragRotX + dy * 0.004));
     };
 
     const onPointerUp = () => {
@@ -245,8 +211,8 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
     host.addEventListener("pointerleave", onPointerLeave);
 
     const resize = () => {
-      const w = host.clientWidth || 440;
-      const h = host.clientHeight || 480;
+      const w = host.clientWidth || 480;
+      const h = host.clientHeight || 560;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h, false);
@@ -259,34 +225,22 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
     const clock = new THREE.Clock();
     const animate = () => {
       raf = requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-      const t = clock.elapsedTime;
+      const t = clock.getElapsedTime();
       uniforms.uTime.value = t;
       uniforms.uHover.value += ((isHovered ? 1 : 0) - uniforms.uHover.value) * 0.06;
 
       dragRotY += (targetDragRotY - dragRotY) * 0.08;
       dragRotX += (targetDragRotX - dragRotX) * 0.08;
 
-      const px = pointerNX * 0.17;
-      const py = pointerNY * 0.1;
+      const px = pointerNX * 0.16;
+      const py = pointerNY * 0.09;
 
-      heroGroup.rotation.y = dragRotY + px + Math.sin(t * 0.7) * 0.035;
-      heroGroup.rotation.x = dragRotX + py + Math.cos(t * 0.85) * 0.02;
-      heroGroup.position.y = Math.sin(t * 1.2) * 0.04;
+      heroGroup.rotation.y = dragRotY + px + Math.sin(t * 0.72) * 0.032;
+      heroGroup.rotation.x = dragRotX + py + Math.cos(t * 0.85) * 0.018;
+      heroGroup.position.y = Math.sin(t * 1.15) * 0.038;
 
       uniforms.uParallax.value.set(dragRotY + px, -(dragRotX + py));
-      uniforms.uLightDir.value.set(-0.45 + pointerNX * 0.4, 0.55 - pointerNY * 0.3, 0.75).normalize();
-
-      backArcA.rotation.z += dt * 0.14;
-      backArcB.rotation.z -= dt * 0.11;
-
-      const attr = moteGeo.getAttribute("position") as THREE.BufferAttribute;
-      for (let i = 0; i < moteCount; i++) {
-        let y = attr.getY(i) + dt * moteSpeeds[i];
-        if (y > 1.75) y = -1.65;
-        attr.setY(i, y);
-      }
-      attr.needsUpdate = true;
+      uniforms.uLightDir.value.set(-0.48 + pointerNX * 0.4, 0.58 - pointerNY * 0.3, 0.72).normalize();
 
       renderer.render(scene, camera);
     };
@@ -304,8 +258,6 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
       depthTex.dispose();
       robotGeo.dispose();
       robotMat.dispose();
-      moteGeo.dispose();
-      moteMat.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === host) {
         host.removeChild(renderer.domElement);
@@ -319,7 +271,7 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
         <img
           src={CYBORG_COLOR_URL}
           alt="AgentProof 3D Cyborg Guardian"
-          className="h-full w-auto object-contain drop-shadow-[0_18px_38px_rgba(141,166,244,0.35)]"
+          className="h-full w-auto object-contain grayscale contrast-110 drop-shadow-[0_20px_42px_rgba(141,166,244,0.32)]"
         />
       </div>
     );
