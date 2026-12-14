@@ -54,7 +54,7 @@ export function ControlTowerLayout({
   onLogout,
   onViewHome,
   pendingApprovalsCount,
-  runtimeMode,
+  runtimeMode: _runtimeMode,
   children,
 }: {
   active: NavKey;
@@ -229,16 +229,6 @@ export function ControlTowerLayout({
                   ))}
                 </select>
               </div>
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="size-1.5 rounded-full bg-[var(--risk-low)]" />
-                  {runtimeMode === "groq"
-                    ? "Groq Live Runtime"
-                    : runtimeMode === "openai_compat"
-                      ? "Live Provider"
-                      : "Simulator Mode"}
-                </span>
-              </div>
             </div>
 
             <div className="mt-4 flex-1 overflow-y-auto pr-1">{renderNav(() => setMobileOpen(false))}</div>
@@ -333,15 +323,6 @@ export function ControlTowerLayout({
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              <span className="hidden items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-xs font-medium text-muted-foreground xl:inline-flex">
-                <span className="size-1.5 rounded-full bg-[var(--risk-low)]" />
-                {runtimeMode === "groq"
-                  ? "Groq Live Runtime"
-                  : runtimeMode === "openai_compat"
-                    ? "Live Provider Mode"
-                    : "Simulation Runtime"}
-              </span>
-
               {pendingApprovalsCount > 0 && (
                 <PillButton variant="outline" size="sm" onClick={() => onNavigate("approvals")}>
                   <span className="size-2 rounded-full bg-[var(--risk-medium)]" />
