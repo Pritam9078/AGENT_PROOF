@@ -6,11 +6,15 @@ import { appendAuditEvent } from "./governanceService.js";
 import { recordLog } from "../observability/telemetryService.js";
 import { resumeWorkflowAfterApproval } from "../orchestration/workflowEngine.js";
 
-export function listApprovals(workspaceId: string, statusFilter?: string) {
+export async function listApprovals(workspaceId: string, statusFilter?: string) {
   const db = getDb();
-  const rows = statusFilter && statusFilter !== "all"
-    ? db.prepare(`SELECT * FROM approvals WHERE workspace_id = ? AND status = ? ORDER BY requested_at DESC`).all(workspaceId, statusFilter)
-    : db.prepare(`SELECT * FROM approvals WHERE workspace_id = ? ORDER BY requested_at DESC`).all(workspaceId);
+  const rows =
+    statusFilter && statusFilter !== "all"
+      ? await db.all(`SELECT * FROM approvals WHERE workspace_id = ? AND status = ? ORDER BY requested_at DESC`, [
+          workspaceId,
+          statusFilter,
+        ])
+      : await db.all(`SELECT * FROM approvals WHERE workspace_id = ? ORDER BY requested_at DESC`, [workspaceId]);
   return rows.map((r) => ({
     ...r,
     context: JSON.parse(r.context_json || "{}"),
@@ -25,22 +29,24 @@ export async function decideApproval(params: {
   reviewerNotes: string;
 }) {
   const db = getDb();
-  const row = db
-    .prepare(`SELECT * FROM approvals WHERE id = ? AND workspace_id = ?`)
-    .get(params.approvalId, params.workspaceId);
+  const row = await db.get(`SELECT * FROM approvals WHERE id = ? AND workspace_id = ?`, [
+    params.approvalId,
+    params.workspaceId,
+  ]);
   if (!row) throw notFound("Approval request");
   if (row.status !== "pending") {
     throw conflict(`Approval ${params.approvalId} was already ${row.status}.`);
   }
 
   const reviewedAt = nowIso();
-  db.prepare(
+  await db.run(
     `UPDATE approvals SET status = ?, reviewer_name = ?, reviewer_notes = ?, reviewed_at = ? WHERE id = ?`,
-  ).run(params.decision, params.reviewerName, params.reviewerNotes, reviewedAt, params.approvalId);
+    [params.decision, params.reviewerName, params.reviewerNotes, reviewedAt, params.approvalId],
+  );
 
-  const run = db.prepare(`SELECT * FROM workflow_runs WHERE id = ?`).get(row.run_id);
+  const run = await db.get(`SELECT * FROM workflow_runs WHERE id = ?`, [row.run_id]);
 
-  appendAuditEvent({
+  await appendAuditEvent({
     workspaceId: params.workspaceId,
     actorType: "user",
     actorName: params.reviewerName,
@@ -52,21 +58,22 @@ export async function decideApproval(params: {
   });
 
   if (run) {
-    db.prepare(
+    await db.run(
       `INSERT INTO agent_messages (id, run_id, workspace_id, from_agent, to_agent, message_type, summary, payload_json, created_at)
        VALUES (?, ?, ?, ?, ?, 'result', ?, ?, ?)`,
-    ).run(
-      newId("msg"),
-      run.id,
-      params.workspaceId,
-      `Human (${params.reviewerName})`,
-      row.agent_name,
-      `Approval ${params.decision.toUpperCase()}: ${params.reviewerNotes || "Decision recorded."}`,
-      JSON.stringify({ approvalId: params.approvalId, decision: params.decision }),
-      reviewedAt,
+      [
+        newId("msg"),
+        run.id,
+        params.workspaceId,
+        `Human (${params.reviewerName})`,
+        row.agent_name,
+        `Approval ${params.decision.toUpperCase()}: ${params.reviewerNotes || "Decision recorded."}`,
+        JSON.stringify({ approvalId: params.approvalId, decision: params.decision }),
+        reviewedAt,
+      ],
     );
 
-    recordLog({
+    await recordLog({
       workspaceId: params.workspaceId,
       traceId: run.trace_id,
       runId: run.id,
@@ -80,17 +87,17 @@ export async function decideApproval(params: {
   if (params.decision === "approved" && run) {
     await resumeWorkflowAfterApproval(params.workspaceId, row.run_id, row.step_id);
   } else if (params.decision === "rejected" && run) {
-    db.prepare(`UPDATE workflow_steps SET status = 'blocked', error_message = ?, completed_at = ? WHERE id = ?`).run(
+    await db.run(`UPDATE workflow_steps SET status = 'blocked', error_message = ?, completed_at = ? WHERE id = ?`, [
       `Rejected by ${params.reviewerName}: ${params.reviewerNotes || "Policy review rejected"}`,
       reviewedAt,
       row.step_id,
-    );
-    db.prepare(`UPDATE workflow_runs SET status = 'cancelled', error_message = ?, completed_at = ? WHERE id = ?`).run(
+    ]);
+    await db.run(`UPDATE workflow_runs SET status = 'cancelled', error_message = ?, completed_at = ? WHERE id = ?`, [
       `Cancelled after human rejection (${params.approvalId})`,
       reviewedAt,
       row.run_id,
-    );
+    ]);
   }
 
-  return db.prepare(`SELECT * FROM approvals WHERE id = ?`).get(params.approvalId);
+  return db.get(`SELECT * FROM approvals WHERE id = ?`, [params.approvalId]);
 }

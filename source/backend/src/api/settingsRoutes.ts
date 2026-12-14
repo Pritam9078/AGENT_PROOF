@@ -11,7 +11,7 @@ import { requireCap } from "./authMiddleware.js";
 
 export async function settingsRoutes(app: FastifyInstance) {
   app.get("/api/v1/workspaces", async () => {
-    return { items: listWorkspaces() };
+    return { items: await listWorkspaces() };
   });
 
   app.get("/api/v1/settings", { preHandler: requireCap("settings.view") }, async (req) => {
@@ -44,7 +44,7 @@ export async function settingsRoutes(app: FastifyInstance) {
         role: z.enum(["admin", "operator", "approver", "auditor"]),
       })
       .parse(req.body);
-    return reply.code(201).send(addWorkspaceUser(req.actor.workspaceId, req.actor.userName, body));
+    return reply.code(201).send(await addWorkspaceUser(req.actor.workspaceId, req.actor.userName, body));
   });
 
   app.patch("/api/v1/settings/users/:userId", { preHandler: requireCap("settings.manage") }, async (req) => {

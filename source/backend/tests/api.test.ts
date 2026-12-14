@@ -1,20 +1,20 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { openDatabase } from "../src/database/driver.js";
+import { openSqliteDatabase } from "../src/database/driver.js";
 import { closeDb, setDbForTest } from "../src/database/client.js";
 import { runMigrations } from "../src/database/migrate.js";
 import { seedDatabase } from "../src/database/seed.js";
 import { buildApp } from "../src/app.js";
 
 describe("AgentProof Control Tower API Integration", () => {
-  beforeEach(() => {
-    const db = openDatabase(":memory:");
+  beforeEach(async () => {
+    const db = openSqliteDatabase(":memory:");
     setDbForTest(db);
-    runMigrations(db);
-    seedDatabase(db);
+    await runMigrations(db);
+    await seedDatabase(db);
   });
 
-  afterEach(() => {
-    closeDb();
+  afterEach(async () => {
+    await closeDb();
   });
 
   it("returns overview KPIs, agents, and analytics", async () => {

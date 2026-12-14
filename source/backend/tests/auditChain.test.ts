@@ -1,24 +1,24 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { openDatabase } from "../src/database/driver.js";
+import { openSqliteDatabase } from "../src/database/driver.js";
 import { closeDb, setDbForTest, getDb } from "../src/database/client.js";
 import { runMigrations } from "../src/database/migrate.js";
 import { seedDatabase } from "../src/database/seed.js";
 import { appendAuditEvent, verifyAuditChain } from "../src/services/governanceService.js";
 
 describe("Hash-Chained Audit Integrity", () => {
-  beforeEach(() => {
-    const db = openDatabase(":memory:");
+  beforeEach(async () => {
+    const db = openSqliteDatabase(":memory:");
     setDbForTest(db);
-    runMigrations(db);
-    seedDatabase(db);
+    await runMigrations(db);
+    await seedDatabase(db);
   });
 
-  afterEach(() => {
-    closeDb();
+  afterEach(async () => {
+    await closeDb();
   });
 
-  it("verifies intact sequential audit logs", () => {
-    appendAuditEvent({
+  it("verifies intact sequential audit logs", async () => {
+    await appendAuditEvent({
       workspaceId: "ws_core_ops",
       actorType: "user",
       actorName: "Pritam Das",
@@ -27,15 +27,15 @@ describe("Hash-Chained Audit Integrity", () => {
       resourceId: "agt_planner",
       outcome: "allow",
     });
-    const res = verifyAuditChain("ws_core_ops");
+    const res = await verifyAuditChain("ws_core_ops");
     expect(res.valid).toBe(true);
     expect(res.checkedCount).toBeGreaterThanOrEqual(4);
   });
 
-  it("detects tampering of audit payload", () => {
+  it("detects tampering of audit payload", async () => {
     const db = getDb();
-    db.prepare(`UPDATE audit_logs SET action = 'tampered.action' WHERE seq = 1 AND workspace_id = 'ws_core_ops'`).run();
-    const res = verifyAuditChain("ws_core_ops");
+    await db.run(`UPDATE audit_logs SET action = 'tampered.action' WHERE seq = 1 AND workspace_id = 'ws_core_ops'`);
+    const res = await verifyAuditChain("ws_core_ops");
     expect(res.valid).toBe(false);
     expect(res.brokenAtSeq).toBe(1);
   });

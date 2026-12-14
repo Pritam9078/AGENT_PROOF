@@ -5,20 +5,20 @@ import { nowIso } from "../core/time.js";
 import { notFound } from "../core/errors.js";
 import { appendAuditEvent } from "./governanceService.js";
 
-export function listWorkspaces() {
+export async function listWorkspaces() {
   const db = getDb();
-  return db.prepare(`SELECT * FROM workspaces ORDER BY created_at ASC`).all();
+  return db.all(`SELECT * FROM workspaces ORDER BY created_at ASC`);
 }
 
-export function getSettings(workspaceId: string) {
+export async function getSettings(workspaceId: string) {
   const db = getDb();
-  const ws = db.prepare(`SELECT * FROM workspaces WHERE id = ?`).get(workspaceId);
+  const ws = await db.get(`SELECT * FROM workspaces WHERE id = ?`, [workspaceId]);
   if (!ws) throw notFound("Workspace");
 
-  const settings = db.prepare(`SELECT * FROM workspace_settings WHERE workspace_id = ?`).get(workspaceId);
-  const users = db
-    .prepare(`SELECT * FROM workspace_users WHERE workspace_id = ? ORDER BY created_at ASC`)
-    .all(workspaceId);
+  const settings = await db.get(`SELECT * FROM workspace_settings WHERE workspace_id = ?`, [workspaceId]);
+  const users = await db.all(`SELECT * FROM workspace_users WHERE workspace_id = ? ORDER BY created_at ASC`, [
+    workspaceId,
+  ]);
 
   return {
     workspace: ws,
@@ -41,7 +41,7 @@ export function getSettings(workspaceId: string) {
   };
 }
 
-export function updateSettings(
+export async function updateSettings(
   workspaceId: string,
   actorName: string,
   input: {
@@ -60,11 +60,13 @@ export function updateSettings(
   const db = getDb();
   const ts = nowIso();
   if (input.workspaceName || input.environment) {
-    db.prepare(
-      `UPDATE workspaces SET name = COALESCE(?, name), environment = COALESCE(?, environment) WHERE id = ?`,
-    ).run(input.workspaceName ?? null, input.environment ?? null, workspaceId);
+    await db.run(`UPDATE workspaces SET name = COALESCE(?, name), environment = COALESCE(?, environment) WHERE id = ?`, [
+      input.workspaceName ?? null,
+      input.environment ?? null,
+      workspaceId,
+    ]);
   }
-  db.prepare(
+  await db.run(
     `UPDATE workspace_settings
      SET provider_mode = COALESCE(?, provider_mode),
          default_model = COALESCE(?, default_model),
@@ -76,20 +78,21 @@ export function updateSettings(
          retention_days = COALESCE(?, retention_days),
          updated_at = ?
      WHERE workspace_id = ?`,
-  ).run(
-    input.providerMode ?? null,
-    input.defaultModel ?? null,
-    input.apiEndpoint ?? null,
-    input.hitlAutoEscalate === undefined ? null : input.hitlAutoEscalate ? 1 : 0,
-    input.notifyOnFailure === undefined ? null : input.notifyOnFailure ? 1 : 0,
-    input.notifyOnPolicyHit === undefined ? null : input.notifyOnPolicyHit ? 1 : 0,
-    input.notifyOnApproval === undefined ? null : input.notifyOnApproval ? 1 : 0,
-    input.retentionDays ?? null,
-    ts,
-    workspaceId,
+    [
+      input.providerMode ?? null,
+      input.defaultModel ?? null,
+      input.apiEndpoint ?? null,
+      input.hitlAutoEscalate === undefined ? null : input.hitlAutoEscalate ? 1 : 0,
+      input.notifyOnFailure === undefined ? null : input.notifyOnFailure ? 1 : 0,
+      input.notifyOnPolicyHit === undefined ? null : input.notifyOnPolicyHit ? 1 : 0,
+      input.notifyOnApproval === undefined ? null : input.notifyOnApproval ? 1 : 0,
+      input.retentionDays ?? null,
+      ts,
+      workspaceId,
+    ],
   );
 
-  appendAuditEvent({
+  await appendAuditEvent({
     workspaceId,
     actorType: "user",
     actorName,
@@ -103,19 +106,20 @@ export function updateSettings(
   return getSettings(workspaceId);
 }
 
-export function addWorkspaceUser(
+export async function addWorkspaceUser(
   workspaceId: string,
   actorName: string,
   input: { name: string; email: string; role: "admin" | "operator" | "approver" | "auditor" },
 ) {
   const db = getDb();
   const id = newId("usr");
-  db.prepare(
+  await db.run(
     `INSERT INTO workspace_users (id, workspace_id, name, email, role, status, created_at)
      VALUES (?, ?, ?, ?, ?, 'active', ?)`,
-  ).run(id, workspaceId, input.name, input.email.toLowerCase(), input.role, nowIso());
+    [id, workspaceId, input.name, input.email.toLowerCase(), input.role, nowIso()],
+  );
 
-  appendAuditEvent({
+  await appendAuditEvent({
     workspaceId,
     actorType: "user",
     actorName,
@@ -126,20 +130,23 @@ export function addWorkspaceUser(
     detail: { email: input.email, role: input.role },
   });
 
-  return db.prepare(`SELECT * FROM workspace_users WHERE id = ?`).get(id);
+  return db.get(`SELECT * FROM workspace_users WHERE id = ?`, [id]);
 }
 
-export function updateWorkspaceUserRole(
+export async function updateWorkspaceUserRole(
   workspaceId: string,
   userId: string,
   role: "admin" | "operator" | "approver" | "auditor",
   actorName: string,
 ) {
   const db = getDb();
-  const existing = db.prepare(`SELECT * FROM workspace_users WHERE id = ? AND workspace_id = ?`).get(userId, workspaceId);
+  const existing = await db.get(`SELECT * FROM workspace_users WHERE id = ? AND workspace_id = ?`, [
+    userId,
+    workspaceId,
+  ]);
   if (!existing) throw notFound("Workspace user");
-  db.prepare(`UPDATE workspace_users SET role = ? WHERE id = ?`).run(role, userId);
-  appendAuditEvent({
+  await db.run(`UPDATE workspace_users SET role = ? WHERE id = ?`, [role, userId]);
+  await appendAuditEvent({
     workspaceId,
     actorType: "user",
     actorName,
@@ -149,5 +156,5 @@ export function updateWorkspaceUserRole(
     outcome: "allow",
     detail: { email: existing.email, newRole: role },
   });
-  return db.prepare(`SELECT * FROM workspace_users WHERE id = ?`).get(userId);
+  return db.get(`SELECT * FROM workspace_users WHERE id = ?`, [userId]);
 }

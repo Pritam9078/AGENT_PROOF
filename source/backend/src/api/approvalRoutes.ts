@@ -6,7 +6,7 @@ import { requireCap } from "./authMiddleware.js";
 export async function approvalRoutes(app: FastifyInstance) {
   app.get("/api/v1/approvals", { preHandler: requireCap("approvals.view") }, async (req) => {
     const q = req.query as { status?: string };
-    return { items: listApprovals(req.actor.workspaceId, q.status) };
+    return { items: await listApprovals(req.actor.workspaceId, q.status) };
   });
 
   app.post("/api/v1/approvals/:approvalId/decide", { preHandler: requireCap("approvals.decide") }, async (req) => {

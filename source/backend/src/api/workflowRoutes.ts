@@ -25,14 +25,14 @@ const createWorkflowSchema = z.object({
 export async function workflowRoutes(app: FastifyInstance) {
   app.get("/api/v1/workflows", { preHandler: requireCap("workflows.view") }, async (req) => {
     return {
-      workflows: listWorkflows(req.actor.workspaceId),
-      runs: listWorkflowRuns(req.actor.workspaceId, 30),
+      workflows: await listWorkflows(req.actor.workspaceId),
+      runs: await listWorkflowRuns(req.actor.workspaceId, 30),
     };
   });
 
   app.post("/api/v1/workflows", { preHandler: requireCap("workflows.execute") }, async (req, reply) => {
     const body = createWorkflowSchema.parse(req.body);
-    const created = createWorkflow(req.actor.workspaceId, req.actor.userName, body);
+    const created = await createWorkflow(req.actor.workspaceId, req.actor.userName, body);
     return reply.code(201).send(created);
   });
 
@@ -49,7 +49,7 @@ export async function workflowRoutes(app: FastifyInstance) {
       inputSummary: body.inputSummary,
       actorName: req.actor.userName,
     });
-    return reply.code(201).send(getWorkflowRun(req.actor.workspaceId, run.id));
+    return reply.code(201).send(await getWorkflowRun(req.actor.workspaceId, run.id));
   });
 
   app.get("/api/v1/workflow-runs/:runId", { preHandler: requireCap("workflows.view") }, async (req) => {

@@ -26,18 +26,24 @@ const policySchema = z.object({
 
 export async function governanceRoutes(app: FastifyInstance) {
   app.get("/api/v1/governance", { preHandler: requireCap("governance.view") }, async (req) => {
+    const [policies, alerts, auditLogs, chainStatus] = await Promise.all([
+      listPolicies(req.actor.workspaceId),
+      listPolicyAlerts(req.actor.workspaceId),
+      listAuditLogs(req.actor.workspaceId, 80),
+      verifyAuditChain(req.actor.workspaceId),
+    ]);
     return {
-      policies: listPolicies(req.actor.workspaceId),
-      alerts: listPolicyAlerts(req.actor.workspaceId),
-      auditLogs: listAuditLogs(req.actor.workspaceId, 80),
-      chainStatus: verifyAuditChain(req.actor.workspaceId),
+      policies,
+      alerts,
+      auditLogs,
+      chainStatus,
       roleMatrix: ROLE_CAPABILITIES,
     };
   });
 
   app.post("/api/v1/governance/policies", { preHandler: requireCap("governance.manage") }, async (req, reply) => {
     const body = policySchema.parse(req.body);
-    const created = createPolicy(req.actor.workspaceId, req.actor.userName, body);
+    const created = await createPolicy(req.actor.workspaceId, req.actor.userName, body);
     return reply.code(201).send(created);
   });
 

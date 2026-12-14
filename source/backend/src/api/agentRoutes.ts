@@ -32,7 +32,7 @@ const versionSchema = z.object({
 
 export async function agentRoutes(app: FastifyInstance) {
   app.get("/api/v1/agents", { preHandler: requireCap("agents.view") }, async (req) => {
-    return { items: listAgents(req.actor.workspaceId) };
+    return { items: await listAgents(req.actor.workspaceId) };
   });
 
   app.get("/api/v1/agents/:agentId", { preHandler: requireCap("agents.view") }, async (req) => {
@@ -42,7 +42,7 @@ export async function agentRoutes(app: FastifyInstance) {
 
   app.post("/api/v1/agents", { preHandler: requireCap("agents.manage") }, async (req, reply) => {
     const body = registerSchema.parse(req.body);
-    const created = registerAgent(req.actor.workspaceId, req.actor.userName, body);
+    const created = await registerAgent(req.actor.workspaceId, req.actor.userName, body);
     return reply.code(201).send(created);
   });
 

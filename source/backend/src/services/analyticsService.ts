@@ -1,16 +1,18 @@
 import { getDb } from "../database/client.js";
 import { listAgents } from "./agentService.js";
 
-export function getOverviewMetrics(workspaceId: string) {
+export async function getOverviewMetrics(workspaceId: string) {
   const db = getDb();
-  const agents = listAgents(workspaceId);
-  const runs = db.prepare(`SELECT * FROM workflow_runs WHERE workspace_id = ?`).all(workspaceId);
-  const pendingApprovals = db
-    .prepare(`SELECT COUNT(*) AS cnt FROM approvals WHERE workspace_id = ? AND status = 'pending'`)
-    .get(workspaceId)?.cnt ?? 0;
-  const openAlerts = db
-    .prepare(`SELECT COUNT(*) AS cnt FROM policy_alerts WHERE workspace_id = ? AND status = 'open'`)
-    .get(workspaceId)?.cnt ?? 0;
+  const agents = await listAgents(workspaceId);
+  const runs = await db.all(`SELECT * FROM workflow_runs WHERE workspace_id = ?`, [workspaceId]);
+  const pendingRow = await db.get(
+    `SELECT COUNT(*) AS cnt FROM approvals WHERE workspace_id = ? AND status = 'pending'`,
+    [workspaceId],
+  );
+  const alertRow = await db.get(
+    `SELECT COUNT(*) AS cnt FROM policy_alerts WHERE workspace_id = ? AND status = 'open'`,
+    [workspaceId],
+  );
 
   const activeAgents = agents.filter((a) => a.status === "active").length;
   const runningWorkflows = runs.filter((r) => r.status === "running" || r.status === "awaiting_approval").length;
@@ -22,20 +24,21 @@ export function getOverviewMetrics(workspaceId: string) {
   const totalTokens = runs.reduce((s, r) => s + Number(r.total_tokens || 0), 0);
   const totalCostUsd = Number(runs.reduce((s, r) => s + Number(r.estimated_cost || 0), 0).toFixed(4));
 
-  const recentActivity = db
-    .prepare(`SELECT * FROM execution_logs WHERE workspace_id = ? ORDER BY created_at DESC LIMIT 8`)
-    .all(workspaceId);
+  const recentActivity = await db.all(
+    `SELECT * FROM execution_logs WHERE workspace_id = ? ORDER BY created_at DESC LIMIT 8`,
+    [workspaceId],
+  );
 
-  // Build time-series chart points grouped by recent runs/spans
-  const traces = db
-    .prepare(`SELECT * FROM telemetry_traces WHERE workspace_id = ? ORDER BY started_at ASC LIMIT 12`)
-    .all(workspaceId);
+  const traces = await db.all(
+    `SELECT * FROM telemetry_traces WHERE workspace_id = ? ORDER BY started_at ASC LIMIT 12`,
+    [workspaceId],
+  );
 
   const executionSeries = traces.map((t, idx) => ({
     label: `#${idx + 1} ${String(t.workflow_name).slice(0, 12)}`,
     tokens: Number(t.total_tokens),
     latencyMs: Number(t.latency_ms),
-    costUsd: Number((Number(t.cost_usd) * 1000).toFixed(2)), // millidollars for visual readability
+    costUsd: Number((Number(t.cost_usd) * 1000).toFixed(2)),
   }));
 
   return {
@@ -46,8 +49,8 @@ export function getOverviewMetrics(workspaceId: string) {
       totalRuns: runs.length,
       completedRuns: completedRuns.length,
       failedExecutions,
-      pendingApprovals: Number(pendingApprovals),
-      openAlerts: Number(openAlerts),
+      pendingApprovals: Number(pendingRow?.cnt ?? 0),
+      openAlerts: Number(alertRow?.cnt ?? 0),
       avgLatencyMs,
       totalTokens,
       totalCostUsd,
@@ -58,11 +61,11 @@ export function getOverviewMetrics(workspaceId: string) {
   };
 }
 
-export function getAnalyticsReport(workspaceId: string) {
+export async function getAnalyticsReport(workspaceId: string) {
   const db = getDb();
-  const agents = listAgents(workspaceId);
-  const runs = db.prepare(`SELECT * FROM workflow_runs WHERE workspace_id = ? ORDER BY started_at ASC`).all(workspaceId);
-  const steps = db.prepare(`SELECT * FROM workflow_steps WHERE workspace_id = ?`).all(workspaceId);
+  const agents = await listAgents(workspaceId);
+  const runs = await db.all(`SELECT * FROM workflow_runs WHERE workspace_id = ? ORDER BY started_at ASC`, [workspaceId]);
+  const steps = await db.all(`SELECT * FROM workflow_steps WHERE workspace_id = ?`, [workspaceId]);
 
   const totalRuns = runs.length;
   const completed = runs.filter((r) => r.status === "completed").length;

@@ -12,7 +12,11 @@ services:
         value: production
       - key: HOST
         value: 0.0.0.0
+      - key: DATABASE_URL
+        sync: false
       - key: DATABASE_PATH
         value: /tmp/agentproof.db
       - key: LLM_PROVIDER
-        value: simulator
+        value: groq
+      - key: GROQ_API_KEY
+        sync: false

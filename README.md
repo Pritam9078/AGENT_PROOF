@@ -82,7 +82,10 @@ Open `http://localhost:5173` in your browser. Vite proxies `/api/*` requests dir
 - **Build Command:** `npm ci && npm run build`
 - **Start Command:** `node dist/server.js`
 - **Health Check:** `/api/health`
-- **Recommended Env Vars:** `NODE_ENV=production`, `DATABASE_PATH=/tmp/agentproof.db`, `LLM_PROVIDER=simulator` — or for **live Groq AI** set `LLM_PROVIDER=groq` and `GROQ_API_KEY=gsk_...` (automatically maps seeded agents to `llama-3.3-70b-versatile` / `llama-3.1-8b-instant`)
+- **Recommended Env Vars:**
+  - `NODE_ENV=production`
+  - **Persistent Database (Supabase PostgreSQL):** Set `DATABASE_URL` to your Supabase connection string (Session or Transaction Pooler URI). If `DATABASE_URL` is omitted, it falls back automatically to `DATABASE_PATH=/tmp/agentproof.db` (SQLite).
+  - **Live Groq AI:** Set `LLM_PROVIDER=groq` and `GROQ_API_KEY=gsk_...` (automatically maps seeded agents to `llama-3.3-70b-versatile` / `llama-3.1-8b-instant`). Leave blank to run in `simulator` mode.
 - Dynamic `*.vercel.app` origins are permitted by CORS out of the box.
 
 ### Frontend on Vercel (`source/frontend`)

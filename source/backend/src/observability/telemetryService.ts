@@ -2,7 +2,7 @@ import { getDb } from "../database/client.js";
 import { newId } from "../core/ids.js";
 import { nowIso } from "../core/time.js";
 
-export function recordLog(params: {
+export async function recordLog(params: {
   workspaceId: string;
   traceId: string;
   runId?: string | null;
@@ -12,26 +12,27 @@ export function recordLog(params: {
   message: string;
   meta?: Record<string, unknown>;
   createdAt?: string;
-}): void {
+}): Promise<void> {
   const db = getDb();
-  db.prepare(
+  await db.run(
     `INSERT INTO execution_logs (id, workspace_id, trace_id, run_id, agent_name, level, event_type, message, meta_json, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    newId("log"),
-    params.workspaceId,
-    params.traceId,
-    params.runId ?? null,
-    params.agentName,
-    params.level ?? "info",
-    params.eventType,
-    params.message,
-    JSON.stringify(params.meta ?? {}),
-    params.createdAt ?? nowIso(),
+    [
+      newId("log"),
+      params.workspaceId,
+      params.traceId,
+      params.runId ?? null,
+      params.agentName,
+      params.level ?? "info",
+      params.eventType,
+      params.message,
+      JSON.stringify(params.meta ?? {}),
+      params.createdAt ?? nowIso(),
+    ],
   );
 }
 
-export function upsertTrace(params: {
+export async function upsertTrace(params: {
   traceId: string;
   workspaceId: string;
   runId?: string | null;
@@ -43,37 +44,39 @@ export function upsertTrace(params: {
   latencyMs: number;
   runtimeMode: string;
   startedAt?: string;
-}): void {
+}): Promise<void> {
   const db = getDb();
-  const existing = db.prepare("SELECT id FROM telemetry_traces WHERE trace_id = ?").get(params.traceId);
+  const existing = await db.get("SELECT id FROM telemetry_traces WHERE trace_id = ?", [params.traceId]);
   if (existing) {
-    db.prepare(
+    await db.run(
       `UPDATE telemetry_traces
        SET status = ?, total_tokens = ?, cost_usd = ?, latency_ms = ?
        WHERE trace_id = ?`,
-    ).run(params.status, params.totalTokens, params.costUsd, params.latencyMs, params.traceId);
+      [params.status, params.totalTokens, params.costUsd, params.latencyMs, params.traceId],
+    );
   } else {
-    db.prepare(
+    await db.run(
       `INSERT INTO telemetry_traces (id, trace_id, workspace_id, run_id, workflow_name, primary_agent, status, total_tokens, cost_usd, latency_ms, runtime_mode, started_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
-      newId("tr"),
-      params.traceId,
-      params.workspaceId,
-      params.runId ?? null,
-      params.workflowName,
-      params.primaryAgent,
-      params.status,
-      params.totalTokens,
-      params.costUsd,
-      params.latencyMs,
-      params.runtimeMode,
-      params.startedAt ?? nowIso(),
+      [
+        newId("tr"),
+        params.traceId,
+        params.workspaceId,
+        params.runId ?? null,
+        params.workflowName,
+        params.primaryAgent,
+        params.status,
+        params.totalTokens,
+        params.costUsd,
+        params.latencyMs,
+        params.runtimeMode,
+        params.startedAt ?? nowIso(),
+      ],
     );
   }
 }
 
-export function recordSpan(params: {
+export async function recordSpan(params: {
   traceId: string;
   workspaceId: string;
   agentId: string;
@@ -86,50 +89,52 @@ export function recordSpan(params: {
   latencyMs: number;
   detail?: Record<string, unknown>;
   startedAt?: string;
-}): void {
+}): Promise<void> {
   const db = getDb();
-  db.prepare(
+  await db.run(
     `INSERT INTO telemetry_spans (id, trace_id, workspace_id, agent_id, agent_name, span_name, status, tokens_in, tokens_out, cost_usd, latency_ms, detail_json, started_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    newId("spn"),
-    params.traceId,
-    params.workspaceId,
-    params.agentId,
-    params.agentName,
-    params.spanName,
-    params.status,
-    params.tokensIn,
-    params.tokensOut,
-    params.costUsd,
-    params.latencyMs,
-    JSON.stringify(params.detail ?? {}),
-    params.startedAt ?? nowIso(),
+    [
+      newId("spn"),
+      params.traceId,
+      params.workspaceId,
+      params.agentId,
+      params.agentName,
+      params.spanName,
+      params.status,
+      params.tokensIn,
+      params.tokensOut,
+      params.costUsd,
+      params.latencyMs,
+      JSON.stringify(params.detail ?? {}),
+      params.startedAt ?? nowIso(),
+    ],
   );
 }
 
-export function listTraces(workspaceId: string, limit = 40) {
+export async function listTraces(workspaceId: string, limit = 40) {
   const db = getDb();
-  const traces = db
-    .prepare(
-      `SELECT * FROM telemetry_traces WHERE workspace_id = ? ORDER BY started_at DESC LIMIT ?`,
-    )
-    .all(workspaceId, limit);
+  const traces = await db.all(
+    `SELECT * FROM telemetry_traces WHERE workspace_id = ? ORDER BY started_at DESC LIMIT ?`,
+    [workspaceId, limit],
+  );
 
-  return traces.map((t) => ({
-    ...t,
-    spans: db
-      .prepare(`SELECT * FROM telemetry_spans WHERE trace_id = ? ORDER BY started_at ASC`)
-      .all(t.trace_id)
-      .map((s) => ({ ...s, detail: JSON.parse(s.detail_json || "{}") })),
-  }));
+  return Promise.all(
+    traces.map(async (t) => ({
+      ...t,
+      spans: (
+        await db.all(`SELECT * FROM telemetry_spans WHERE trace_id = ? ORDER BY started_at ASC`, [t.trace_id])
+      ).map((s) => ({ ...s, detail: JSON.parse(s.detail_json || "{}") })),
+    })),
+  );
 }
 
-export function listLogs(workspaceId: string, opts: { level?: string; search?: string; limit?: number } = {}) {
+export async function listLogs(workspaceId: string, opts: { level?: string; search?: string; limit?: number } = {}) {
   const db = getDb();
-  const rows = db
-    .prepare(`SELECT * FROM execution_logs WHERE workspace_id = ? ORDER BY created_at DESC LIMIT ?`)
-    .all(workspaceId, opts.limit ?? 100);
+  const rows = await db.all(
+    `SELECT * FROM execution_logs WHERE workspace_id = ? ORDER BY created_at DESC LIMIT ?`,
+    [workspaceId, opts.limit ?? 100],
+  );
 
   return rows
     .filter((r) => {

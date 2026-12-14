@@ -3,6 +3,7 @@ import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import { ZodError } from "zod";
 import { CORS_ORIGINS, effectiveProviderMode, env } from "./config/env.js";
+import { getDb } from "./database/client.js";
 import { AppError } from "./core/errors.js";
 import { attachActorContext } from "./api/authMiddleware.js";
 import { overviewRoutes } from "./api/overviewRoutes.js";
@@ -46,6 +47,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
     status: "ok",
     service: "agentproof-control-tower",
     runtimeMode: effectiveProviderMode(),
+    database: getDb().kind,
   }));
 
   app.setErrorHandler((err: any, request, reply) => {

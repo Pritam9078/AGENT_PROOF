@@ -7,7 +7,7 @@ import type { PolicyRule, RiskLevel } from "../governance/policyEngine.js";
 
 const GENESIS_HASH = "0".repeat(64);
 
-export function appendAuditEvent(params: {
+export async function appendAuditEvent(params: {
   workspaceId: string;
   actorType: "user" | "agent" | "system";
   actorName: string;
@@ -19,9 +19,10 @@ export function appendAuditEvent(params: {
   createdAt?: string;
 }) {
   const db = getDb();
-  const last = db
-    .prepare(`SELECT seq, event_hash FROM audit_logs WHERE workspace_id = ? ORDER BY seq DESC LIMIT 1`)
-    .get(params.workspaceId);
+  const last = await db.get(
+    `SELECT seq, event_hash FROM audit_logs WHERE workspace_id = ? ORDER BY seq DESC LIMIT 1`,
+    [params.workspaceId],
+  );
 
   const seq = last ? Number(last.seq) + 1 : 1;
   const prevHash = last ? String(last.event_hash) : GENESIS_HASH;
@@ -43,33 +44,32 @@ export function appendAuditEvent(params: {
     createdAt,
   });
 
-  db.prepare(
+  await db.run(
     `INSERT INTO audit_logs (id, workspace_id, seq, actor_type, actor_name, action, resource_type, resource_id, outcome, detail_json, prev_hash, event_hash, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    id,
-    params.workspaceId,
-    seq,
-    params.actorType,
-    params.actorName,
-    params.action,
-    params.resourceType,
-    params.resourceId,
-    params.outcome,
-    JSON.stringify(detail),
-    prevHash,
-    eventHash,
-    createdAt,
+    [
+      id,
+      params.workspaceId,
+      seq,
+      params.actorType,
+      params.actorName,
+      params.action,
+      params.resourceType,
+      params.resourceId,
+      params.outcome,
+      JSON.stringify(detail),
+      prevHash,
+      eventHash,
+      createdAt,
+    ],
   );
 
   return { id, seq, prevHash, eventHash, createdAt };
 }
 
-export function verifyAuditChain(workspaceId: string) {
+export async function verifyAuditChain(workspaceId: string) {
   const db = getDb();
-  const rows = db
-    .prepare(`SELECT * FROM audit_logs WHERE workspace_id = ? ORDER BY seq ASC`)
-    .all(workspaceId);
+  const rows = await db.all(`SELECT * FROM audit_logs WHERE workspace_id = ? ORDER BY seq ASC`, [workspaceId]);
 
   let expectedPrev = GENESIS_HASH;
   for (const row of rows) {
@@ -116,19 +116,22 @@ export function verifyAuditChain(workspaceId: string) {
   };
 }
 
-export function listAuditLogs(workspaceId: string, limit = 80) {
+export async function listAuditLogs(workspaceId: string, limit = 80) {
   const db = getDb();
-  return db
-    .prepare(`SELECT * FROM audit_logs WHERE workspace_id = ? ORDER BY seq DESC LIMIT ?`)
-    .all(workspaceId, limit)
-    .map((r) => ({ ...r, detail: JSON.parse(r.detail_json || "{}") }));
+  const rows = await db.all(`SELECT * FROM audit_logs WHERE workspace_id = ? ORDER BY seq DESC LIMIT ?`, [
+    workspaceId,
+    limit,
+  ]);
+  return rows.map((r) => ({ ...r, detail: JSON.parse(r.detail_json || "{}") }));
 }
 
-export function listPolicies(workspaceId: string): Array<PolicyRule & { description: string; version: number; updatedAt: string }> {
+export async function listPolicies(
+  workspaceId: string,
+): Promise<Array<PolicyRule & { description: string; version: number; updatedAt: string }>> {
   const db = getDb();
-  const rows = db
-    .prepare(`SELECT * FROM governance_policies WHERE workspace_id = ? ORDER BY updated_at DESC`)
-    .all(workspaceId);
+  const rows = await db.all(`SELECT * FROM governance_policies WHERE workspace_id = ? ORDER BY updated_at DESC`, [
+    workspaceId,
+  ]);
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
@@ -146,7 +149,7 @@ export function listPolicies(workspaceId: string): Array<PolicyRule & { descript
   }));
 }
 
-export function createPolicy(
+export async function createPolicy(
   workspaceId: string,
   actorName: string,
   input: {
@@ -164,26 +167,27 @@ export function createPolicy(
   const db = getDb();
   const id = newId("pol");
   const ts = nowIso();
-  db.prepare(
+  await db.run(
     `INSERT INTO governance_policies (id, workspace_id, name, description, rule_type, target_scope, restricted_tools_json, hitl_tools_json, max_tokens_limit, max_cost_usd, risk_level, enabled, version, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?)`,
-  ).run(
-    id,
-    workspaceId,
-    input.name,
-    input.description,
-    input.ruleType,
-    input.targetScope,
-    JSON.stringify(input.restrictedTools),
-    JSON.stringify(input.hitlTools),
-    input.maxTokensLimit,
-    input.maxCostUsd,
-    input.riskLevel,
-    ts,
-    ts,
+    [
+      id,
+      workspaceId,
+      input.name,
+      input.description,
+      input.ruleType,
+      input.targetScope,
+      JSON.stringify(input.restrictedTools),
+      JSON.stringify(input.hitlTools),
+      input.maxTokensLimit,
+      input.maxCostUsd,
+      input.riskLevel,
+      ts,
+      ts,
+    ],
   );
 
-  appendAuditEvent({
+  await appendAuditEvent({
     workspaceId,
     actorType: "user",
     actorName,
@@ -194,19 +198,22 @@ export function createPolicy(
     detail: { name: input.name, ruleType: input.ruleType, riskLevel: input.riskLevel },
   });
 
-  return listPolicies(workspaceId).find((p) => p.id === id)!;
+  return (await listPolicies(workspaceId)).find((p) => p.id === id)!;
 }
 
-export function togglePolicy(workspaceId: string, policyId: string, enabled: boolean, actorName: string) {
+export async function togglePolicy(workspaceId: string, policyId: string, enabled: boolean, actorName: string) {
   const db = getDb();
-  const existing = db.prepare(`SELECT * FROM governance_policies WHERE id = ? AND workspace_id = ?`).get(policyId, workspaceId);
+  const existing = await db.get(`SELECT * FROM governance_policies WHERE id = ? AND workspace_id = ?`, [
+    policyId,
+    workspaceId,
+  ]);
   if (!existing) throw notFound("Governance policy");
-  db.prepare(`UPDATE governance_policies SET enabled = ?, version = version + 1, updated_at = ? WHERE id = ?`).run(
+  await db.run(`UPDATE governance_policies SET enabled = ?, version = version + 1, updated_at = ? WHERE id = ?`, [
     enabled ? 1 : 0,
     nowIso(),
     policyId,
-  );
-  appendAuditEvent({
+  ]);
+  await appendAuditEvent({
     workspaceId,
     actorType: "user",
     actorName,
@@ -216,10 +223,10 @@ export function togglePolicy(workspaceId: string, policyId: string, enabled: boo
     outcome: "allow",
     detail: { name: existing.name },
   });
-  return listPolicies(workspaceId).find((p) => p.id === policyId)!;
+  return (await listPolicies(workspaceId)).find((p) => p.id === policyId)!;
 }
 
-export function recordPolicyAlert(params: {
+export async function recordPolicyAlert(params: {
   workspaceId: string;
   policyId?: string | null;
   policyName: string;
@@ -232,37 +239,36 @@ export function recordPolicyAlert(params: {
 }) {
   const db = getDb();
   const id = newId("alt");
-  db.prepare(
+  await db.run(
     `INSERT INTO policy_alerts (id, workspace_id, policy_id, policy_name, agent_id, agent_name, severity, title, detail, status, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`,
-  ).run(
-    id,
-    params.workspaceId,
-    params.policyId ?? null,
-    params.policyName,
-    params.agentId ?? null,
-    params.agentName,
-    params.severity,
-    params.title,
-    params.detail,
-    params.createdAt ?? nowIso(),
+    [
+      id,
+      params.workspaceId,
+      params.policyId ?? null,
+      params.policyName,
+      params.agentId ?? null,
+      params.agentName,
+      params.severity,
+      params.title,
+      params.detail,
+      params.createdAt ?? nowIso(),
+    ],
   );
   return id;
 }
 
-export function listPolicyAlerts(workspaceId: string) {
+export async function listPolicyAlerts(workspaceId: string) {
   const db = getDb();
-  return db
-    .prepare(`SELECT * FROM policy_alerts WHERE workspace_id = ? ORDER BY created_at DESC LIMIT 50`)
-    .all(workspaceId);
+  return db.all(`SELECT * FROM policy_alerts WHERE workspace_id = ? ORDER BY created_at DESC LIMIT 50`, [workspaceId]);
 }
 
-export function resolvePolicyAlert(workspaceId: string, alertId: string, actorName: string) {
+export async function resolvePolicyAlert(workspaceId: string, alertId: string, actorName: string) {
   const db = getDb();
-  const existing = db.prepare(`SELECT * FROM policy_alerts WHERE id = ? AND workspace_id = ?`).get(alertId, workspaceId);
+  const existing = await db.get(`SELECT * FROM policy_alerts WHERE id = ? AND workspace_id = ?`, [alertId, workspaceId]);
   if (!existing) throw notFound("Policy alert");
-  db.prepare(`UPDATE policy_alerts SET status = 'resolved' WHERE id = ?`).run(alertId);
-  appendAuditEvent({
+  await db.run(`UPDATE policy_alerts SET status = 'resolved' WHERE id = ?`, [alertId]);
+  await appendAuditEvent({
     workspaceId,
     actorType: "user",
     actorName,
@@ -272,5 +278,5 @@ export function resolvePolicyAlert(workspaceId: string, alertId: string, actorNa
     outcome: "allow",
     detail: { title: existing.title },
   });
-  return db.prepare(`SELECT * FROM policy_alerts WHERE id = ?`).get(alertId);
+  return db.get(`SELECT * FROM policy_alerts WHERE id = ?`, [alertId]);
 }

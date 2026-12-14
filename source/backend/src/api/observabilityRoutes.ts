@@ -6,9 +6,11 @@ import { requireCap } from "./authMiddleware.js";
 export async function observabilityRoutes(app: FastifyInstance) {
   app.get("/api/v1/observability", { preHandler: requireCap("observability.view") }, async (req) => {
     const q = req.query as { level?: string; search?: string };
-    const traces = listTraces(req.actor.workspaceId, 40);
-    const logs = listLogs(req.actor.workspaceId, { level: q.level, search: q.search, limit: 100 });
-    const analytics = getAnalyticsReport(req.actor.workspaceId);
+    const [traces, logs, analytics] = await Promise.all([
+      listTraces(req.actor.workspaceId, 40),
+      listLogs(req.actor.workspaceId, { level: q.level, search: q.search, limit: 100 }),
+      getAnalyticsReport(req.actor.workspaceId),
+    ]);
     return {
       traces,
       logs,

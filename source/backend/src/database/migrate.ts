@@ -5,7 +5,7 @@ import { getDb, type Db } from "./client.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export function runMigrations(dbInstance?: Db): void {
+export async function runMigrations(dbInstance?: Db): Promise<void> {
   const db = dbInstance ?? getDb();
   const candidates = [
     path.join(__dirname, "migrations", "001_schema.sql"),
@@ -16,10 +16,14 @@ export function runMigrations(dbInstance?: Db): void {
     throw new Error(`Could not locate 001_schema.sql in: ${candidates.join(", ")}`);
   }
   const sql = fs.readFileSync(schemaPath, "utf-8");
-  db.exec(sql);
+  await db.exec(sql);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  runMigrations();
-  console.log("AgentProof database migrations applied.");
+  runMigrations()
+    .then(() => console.log("AgentProof database migrations applied."))
+    .catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
 }

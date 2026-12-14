@@ -18,23 +18,26 @@ export interface WorkflowNodeDef {
   simulateFailure?: boolean;
 }
 
-function getWorkspaceProviderConfig(workspaceId: string): { mode: string; endpoint?: string } {
+async function getWorkspaceProviderConfig(workspaceId: string): Promise<{ mode: string; endpoint?: string }> {
   const db = getDb();
-  const s = db.prepare(`SELECT provider_mode, api_endpoint FROM workspace_settings WHERE workspace_id = ?`).get(workspaceId);
+  const s = await db.get(`SELECT provider_mode, api_endpoint FROM workspace_settings WHERE workspace_id = ?`, [
+    workspaceId,
+  ]);
   return { mode: s?.provider_mode ?? "simulator", endpoint: s?.api_endpoint };
 }
 
-function updateAgentStats(agentId: string, latencyMs: number, succeeded: boolean): void {
+async function updateAgentStats(agentId: string, latencyMs: number, succeeded: boolean): Promise<void> {
   const db = getDb();
-  const row = db.prepare(`SELECT avg_latency_ms, success_rate, total_runs FROM agents WHERE id = ?`).get(agentId);
+  const row = await db.get(`SELECT avg_latency_ms, success_rate, total_runs FROM agents WHERE id = ?`, [agentId]);
   if (!row) return;
   const total = Number(row.total_runs) + 1;
-  const newAvgLat = Math.round(((Number(row.avg_latency_ms) * Number(row.total_runs)) + latencyMs) / total);
+  const newAvgLat = Math.round((Number(row.avg_latency_ms) * Number(row.total_runs) + latencyMs) / total);
   const prevSuccCount = (Number(row.success_rate) / 100) * Number(row.total_runs);
   const newSuccRate = Number((((prevSuccCount + (succeeded ? 1 : 0)) / total) * 100).toFixed(1));
-  db.prepare(
+  await db.run(
     `UPDATE agents SET avg_latency_ms = ?, success_rate = ?, total_runs = ?, last_heartbeat = ?, updated_at = ? WHERE id = ?`,
-  ).run(newAvgLat, newSuccRate, total, nowIso(), nowIso(), agentId);
+    [newAvgLat, newSuccRate, total, nowIso(), nowIso(), agentId],
+  );
 }
 
 async function executeSingleStep(params: {
@@ -46,21 +49,27 @@ async function executeSingleStep(params: {
   contextSummary: string;
   skipHitlCheck?: boolean;
   forceFailOverride?: boolean;
-}): Promise<{ status: "completed" | "awaiting_approval" | "failed" | "blocked"; outputText: string; tokens: number; cost: number; latency: number; error?: string }> {
+}): Promise<{
+  status: "completed" | "awaiting_approval" | "failed" | "blocked";
+  outputText: string;
+  tokens: number;
+  cost: number;
+  latency: number;
+  error?: string;
+}> {
   const db = getDb();
   const { workspaceId, runId, workflowName, traceId, step, contextSummary, skipHitlCheck, forceFailOverride } = params;
-  const agentRow = db.prepare(`SELECT * FROM agents WHERE id = ? AND workspace_id = ?`).get(step.agent_id, workspaceId);
+  const agentRow = await db.get(`SELECT * FROM agents WHERE id = ? AND workspace_id = ?`, [step.agent_id, workspaceId]);
   if (!agentRow) {
     throw notFound(`Agent ${step.agent_id}`);
   }
   const agent = mapAgentRow(agentRow);
   const startedAt = nowIso();
-  db.prepare(`UPDATE workflow_steps SET status = 'running', started_at = ? WHERE id = ?`).run(startedAt, step.id);
+  await db.run(`UPDATE workflow_steps SET status = 'running', started_at = ? WHERE id = ?`, [startedAt, step.id]);
 
-  // Estimate step footprint before deterministic governance check
-  const estTokens = 850 + (step.task_title.length * 14);
+  const estTokens = 850 + step.task_title.length * 14;
   const estCost = Number(((estTokens / 1000) * 0.0005).toFixed(5));
-  const policies = listPolicies(workspaceId);
+  const policies = await listPolicies(workspaceId);
 
   const evalResult = evaluateExecutionPolicy({
     agent: {
@@ -79,11 +88,13 @@ async function executeSingleStep(params: {
 
   if (evalResult.decision === "DENY") {
     const errMsg = evalResult.message;
-    db.prepare(
-      `UPDATE workflow_steps SET status = 'blocked', error_message = ?, completed_at = ? WHERE id = ?`,
-    ).run(errMsg, nowIso(), step.id);
+    await db.run(`UPDATE workflow_steps SET status = 'blocked', error_message = ?, completed_at = ? WHERE id = ?`, [
+      errMsg,
+      nowIso(),
+      step.id,
+    ]);
 
-    recordSpan({
+    await recordSpan({
       traceId,
       workspaceId,
       agentId: agent.id,
@@ -97,7 +108,7 @@ async function executeSingleStep(params: {
       detail: { reasonCodes: evalResult.reasonCodes, message: errMsg },
     });
 
-    recordLog({
+    await recordLog({
       workspaceId,
       traceId,
       runId,
@@ -108,7 +119,7 @@ async function executeSingleStep(params: {
       meta: { stepKey: step.step_key, policy: evalResult.matchedPolicyName },
     });
 
-    recordPolicyAlert({
+    await recordPolicyAlert({
       workspaceId,
       policyId: evalResult.matchedPolicyId,
       policyName: evalResult.matchedPolicyName ?? "Governance Guard",
@@ -119,7 +130,7 @@ async function executeSingleStep(params: {
       detail: errMsg,
     });
 
-    appendAuditEvent({
+    await appendAuditEvent({
       workspaceId,
       actorType: "agent",
       actorName: agent.name,
@@ -130,48 +141,50 @@ async function executeSingleStep(params: {
       detail: { workflowName, tool: step.tool_name, reason: errMsg },
     });
 
-    updateAgentStats(agent.id, 12, false);
+    await updateAgentStats(agent.id, 12, false);
     return { status: "blocked", outputText: "", tokens: 0, cost: 0, latency: 12, error: errMsg };
   }
 
   if (evalResult.decision === "REQUIRE_APPROVAL" && !skipHitlCheck) {
-    db.prepare(`UPDATE workflow_steps SET status = 'awaiting_approval' WHERE id = ?`).run(step.id);
+    await db.run(`UPDATE workflow_steps SET status = 'awaiting_approval' WHERE id = ?`, [step.id]);
 
     const approvalId = newId("apr");
-    db.prepare(
+    await db.run(
       `INSERT INTO approvals (id, workspace_id, run_id, step_id, agent_id, agent_name, workflow_name, action_summary, tool_name, risk_level, reason, context_json, status, requested_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
-    ).run(
-      approvalId,
-      workspaceId,
-      runId,
-      step.id,
-      agent.id,
-      agent.name,
-      workflowName,
-      step.task_title,
-      step.tool_name,
-      evalResult.riskLevel,
-      evalResult.message,
-      JSON.stringify({ traceId, stepKey: step.step_key, contextSummary }),
-      nowIso(),
+      [
+        approvalId,
+        workspaceId,
+        runId,
+        step.id,
+        agent.id,
+        agent.name,
+        workflowName,
+        step.task_title,
+        step.tool_name,
+        evalResult.riskLevel,
+        evalResult.message,
+        JSON.stringify({ traceId, stepKey: step.step_key, contextSummary }),
+        nowIso(),
+      ],
     );
 
-    db.prepare(
+    await db.run(
       `INSERT INTO agent_messages (id, run_id, workspace_id, from_agent, to_agent, message_type, summary, payload_json, created_at)
        VALUES (?, ?, ?, ?, ?, 'approval_request', ?, ?, ?)`,
-    ).run(
-      newId("msg"),
-      runId,
-      workspaceId,
-      agent.name,
-      "Human Governance Gate",
-      `Paused for HITL approval (${approvalId}): ${step.task_title} via ${step.tool_name}`,
-      JSON.stringify({ approvalId, riskLevel: evalResult.riskLevel }),
-      nowIso(),
+      [
+        newId("msg"),
+        runId,
+        workspaceId,
+        agent.name,
+        "Human Governance Gate",
+        `Paused for HITL approval (${approvalId}): ${step.task_title} via ${step.tool_name}`,
+        JSON.stringify({ approvalId, riskLevel: evalResult.riskLevel }),
+        nowIso(),
+      ],
     );
 
-    recordSpan({
+    await recordSpan({
       traceId,
       workspaceId,
       agentId: agent.id,
@@ -185,7 +198,7 @@ async function executeSingleStep(params: {
       detail: { approvalId, policy: evalResult.matchedPolicyName },
     });
 
-    recordLog({
+    await recordLog({
       workspaceId,
       traceId,
       runId,
@@ -196,7 +209,7 @@ async function executeSingleStep(params: {
       meta: { approvalId, riskLevel: evalResult.riskLevel },
     });
 
-    appendAuditEvent({
+    await appendAuditEvent({
       workspaceId,
       actorType: "agent",
       actorName: agent.name,
@@ -210,8 +223,7 @@ async function executeSingleStep(params: {
     return { status: "awaiting_approval", outputText: "", tokens: 0, cost: 0, latency: 18 };
   }
 
-  // Execute via ModelProvider (simulator, groq, or openai_compat)
-  const providerCfg = getWorkspaceProviderConfig(workspaceId);
+  const providerCfg = await getWorkspaceProviderConfig(workspaceId);
   const provider = resolveModelProvider(providerCfg.mode, providerCfg.endpoint);
   const inputPayload = JSON.parse(step.input_payload || "{}");
   const forceFailure = forceFailOverride ?? Boolean(inputPayload.simulateFailure);
@@ -229,20 +241,14 @@ async function executeSingleStep(params: {
     });
 
     const totalStepTokens = result.tokensIn + result.tokensOut;
-    db.prepare(
+    await db.run(
       `UPDATE workflow_steps
        SET status = 'completed', output_payload = ?, tokens_used = ?, cost_usd = ?, latency_ms = ?, error_message = NULL, completed_at = ?
        WHERE id = ?`,
-    ).run(
-      JSON.stringify(result.structuredResult),
-      totalStepTokens,
-      result.costUsd,
-      result.latencyMs,
-      nowIso(),
-      step.id,
+      [JSON.stringify(result.structuredResult), totalStepTokens, result.costUsd, result.latencyMs, nowIso(), step.id],
     );
 
-    recordSpan({
+    await recordSpan({
       traceId,
       workspaceId,
       agentId: agent.id,
@@ -256,7 +262,7 @@ async function executeSingleStep(params: {
       detail: { runtimeMode: result.runtimeMode, model: agent.modelName },
     });
 
-    recordLog({
+    await recordLog({
       workspaceId,
       traceId,
       runId,
@@ -267,7 +273,7 @@ async function executeSingleStep(params: {
       meta: { tokens: totalStepTokens, costUsd: result.costUsd, latencyMs: result.latencyMs },
     });
 
-    updateAgentStats(agent.id, result.latencyMs, true);
+    await updateAgentStats(agent.id, result.latencyMs, true);
     return {
       status: "completed",
       outputText: result.summary,
@@ -277,11 +283,12 @@ async function executeSingleStep(params: {
     };
   } catch (err: any) {
     const errMsg = err?.message ?? "Execution error";
-    db.prepare(
+    await db.run(
       `UPDATE workflow_steps SET status = 'failed', error_message = ?, latency_ms = 140, completed_at = ? WHERE id = ?`,
-    ).run(errMsg, nowIso(), step.id);
+      [errMsg, nowIso(), step.id],
+    );
 
-    recordSpan({
+    await recordSpan({
       traceId,
       workspaceId,
       agentId: agent.id,
@@ -295,7 +302,7 @@ async function executeSingleStep(params: {
       detail: { error: errMsg },
     });
 
-    recordLog({
+    await recordLog({
       workspaceId,
       traceId,
       runId,
@@ -306,7 +313,7 @@ async function executeSingleStep(params: {
       meta: { stepKey: step.step_key },
     });
 
-    appendAuditEvent({
+    await appendAuditEvent({
       workspaceId,
       actorType: "agent",
       actorName: agent.name,
@@ -317,7 +324,7 @@ async function executeSingleStep(params: {
       detail: { error: errMsg },
     });
 
-    updateAgentStats(agent.id, 140, false);
+    await updateAgentStats(agent.id, 140, false);
     return { status: "failed", outputText: "", tokens: 120, cost: 0.0001, latency: 140, error: errMsg };
   }
 }
@@ -329,12 +336,16 @@ async function drivePendingGroups(params: {
   forceFailStepId?: string;
 }) {
   const db = getDb();
-  const run = db.prepare(`SELECT * FROM workflow_runs WHERE id = ? AND workspace_id = ?`).get(params.runId, params.workspaceId);
+  const run = await db.get(`SELECT * FROM workflow_runs WHERE id = ? AND workspace_id = ?`, [
+    params.runId,
+    params.workspaceId,
+  ]);
   if (!run) throw notFound("Workflow run");
 
-  const steps = db
-    .prepare(`SELECT * FROM workflow_steps WHERE run_id = ? ORDER BY execution_group ASC, step_order ASC`)
-    .all(params.runId);
+  const steps = await db.all(
+    `SELECT * FROM workflow_steps WHERE run_id = ? ORDER BY execution_group ASC, step_order ASC`,
+    [params.runId],
+  );
 
   const groups = [...new Set(steps.map((s) => Number(s.execution_group)))].sort((a, b) => a - b);
   let totalTokens = Number(run.total_tokens || 0);
@@ -344,37 +355,37 @@ async function drivePendingGroups(params: {
   let rollingContext = run.input_summary;
 
   for (const grp of groups) {
-    const groupSteps = db
-      .prepare(`SELECT * FROM workflow_steps WHERE run_id = ? AND execution_group = ? ORDER BY step_order ASC`)
-      .all(params.runId, grp);
+    const groupSteps = await db.all(
+      `SELECT * FROM workflow_steps WHERE run_id = ? AND execution_group = ? ORDER BY step_order ASC`,
+      [params.runId, grp],
+    );
 
-    const pendingInGroup = groupSteps.filter((s) =>
-      s.status === "pending" || (params.approvedStepId && s.id === params.approvedStepId),
+    const pendingInGroup = groupSteps.filter(
+      (s) => s.status === "pending" || (params.approvedStepId && s.id === params.approvedStepId),
     );
     if (pendingInGroup.length === 0) {
-      // Collect context from already completed group
       const done = groupSteps.filter((s) => s.status === "completed");
       if (done.length > 0) lastAgents = done.map((d) => d.agent_name);
       continue;
     }
 
-    // Record agent-to-agent handoffs from previous group
     if (lastAgents.length > 0) {
       for (const st of pendingInGroup) {
         const fromAgent = lastAgents[0];
         if (fromAgent !== st.agent_name) {
-          db.prepare(
+          await db.run(
             `INSERT INTO agent_messages (id, run_id, workspace_id, from_agent, to_agent, message_type, summary, payload_json, created_at)
              VALUES (?, ?, ?, ?, ?, 'handoff', ?, ?, ?)`,
-          ).run(
-            newId("msg"),
-            params.runId,
-            params.workspaceId,
-            fromAgent,
-            st.agent_name,
-            `Delegated "${st.task_title}" (group ${grp}) with verified upstream context.`,
-            JSON.stringify({ group: grp, tool: st.tool_name }),
-            nowIso(),
+            [
+              newId("msg"),
+              params.runId,
+              params.workspaceId,
+              fromAgent,
+              st.agent_name,
+              `Delegated "${st.task_title}" (group ${grp}) with verified upstream context.`,
+              JSON.stringify({ group: grp, tool: st.tool_name }),
+              nowIso(),
+            ],
           );
         }
       }
@@ -399,12 +410,15 @@ async function drivePendingGroups(params: {
     totalCost = Number((totalCost + results.reduce((acc, r) => acc + r.cost, 0)).toFixed(5));
     totalLatency += Math.max(...results.map((r) => r.latency), 0);
 
+    const provCfg = await getWorkspaceProviderConfig(params.workspaceId);
+
     const failed = results.find((r) => r.status === "failed" || r.status === "blocked");
     if (failed) {
-      db.prepare(
+      await db.run(
         `UPDATE workflow_runs SET status = 'failed', total_tokens = ?, estimated_cost = ?, duration_ms = ?, error_message = ?, completed_at = ? WHERE id = ?`,
-      ).run(totalTokens, totalCost, totalLatency, failed.error ?? "Step failed", nowIso(), params.runId);
-      upsertTrace({
+        [totalTokens, totalCost, totalLatency, failed.error ?? "Step failed", nowIso(), params.runId],
+      );
+      await upsertTrace({
         traceId: run.trace_id,
         workspaceId: params.workspaceId,
         runId: params.runId,
@@ -414,17 +428,18 @@ async function drivePendingGroups(params: {
         totalTokens,
         costUsd: totalCost,
         latencyMs: totalLatency,
-        runtimeMode: getWorkspaceProviderConfig(params.workspaceId).mode,
+        runtimeMode: provCfg.mode,
       });
       return;
     }
 
     const paused = results.find((r) => r.status === "awaiting_approval");
     if (paused) {
-      db.prepare(
+      await db.run(
         `UPDATE workflow_runs SET status = 'awaiting_approval', total_tokens = ?, estimated_cost = ?, duration_ms = ? WHERE id = ?`,
-      ).run(totalTokens, totalCost, totalLatency, params.runId);
-      upsertTrace({
+        [totalTokens, totalCost, totalLatency, params.runId],
+      );
+      await upsertTrace({
         traceId: run.trace_id,
         workspaceId: params.workspaceId,
         runId: params.runId,
@@ -434,7 +449,7 @@ async function drivePendingGroups(params: {
         totalTokens,
         costUsd: totalCost,
         latencyMs: totalLatency,
-        runtimeMode: getWorkspaceProviderConfig(params.workspaceId).mode,
+        runtimeMode: provCfg.mode,
       });
       return;
     }
@@ -443,11 +458,13 @@ async function drivePendingGroups(params: {
     rollingContext = results.map((r) => r.outputText).join(" | ");
   }
 
-  db.prepare(
+  await db.run(
     `UPDATE workflow_runs SET status = 'completed', total_tokens = ?, estimated_cost = ?, duration_ms = ?, error_message = NULL, completed_at = ? WHERE id = ?`,
-  ).run(totalTokens, totalCost, totalLatency, nowIso(), params.runId);
+    [totalTokens, totalCost, totalLatency, nowIso(), params.runId],
+  );
 
-  upsertTrace({
+  const provCfg = await getWorkspaceProviderConfig(params.workspaceId);
+  await upsertTrace({
     traceId: run.trace_id,
     workspaceId: params.workspaceId,
     runId: params.runId,
@@ -457,10 +474,10 @@ async function drivePendingGroups(params: {
     totalTokens,
     costUsd: totalCost,
     latencyMs: totalLatency,
-    runtimeMode: getWorkspaceProviderConfig(params.workspaceId).mode,
+    runtimeMode: provCfg.mode,
   });
 
-  appendAuditEvent({
+  await appendAuditEvent({
     workspaceId: params.workspaceId,
     actorType: "system",
     actorName: "WorkflowEngine",
@@ -480,7 +497,10 @@ export async function startWorkflowExecution(params: {
   triggerSource?: string;
 }) {
   const db = getDb();
-  const wf = db.prepare(`SELECT * FROM workflows WHERE id = ? AND workspace_id = ?`).get(params.workflowId, params.workspaceId);
+  const wf = await db.get(`SELECT * FROM workflows WHERE id = ? AND workspace_id = ?`, [
+    params.workflowId,
+    params.workspaceId,
+  ]);
   if (!wf) throw notFound("Workflow");
 
   const nodes: WorkflowNodeDef[] = JSON.parse(wf.nodes_json || "[]");
@@ -489,16 +509,16 @@ export async function startWorkflowExecution(params: {
   const runId = newId("run");
   const traceId = newTraceId();
   const startedAt = nowIso();
-  const providerMode = getWorkspaceProviderConfig(params.workspaceId).mode;
+  const providerCfg = await getWorkspaceProviderConfig(params.workspaceId);
 
-  db.prepare(
+  await db.run(
     `INSERT INTO workflow_runs (id, workspace_id, workflow_id, workflow_name, trace_id, trigger_source, input_summary, status, total_tokens, estimated_cost, duration_ms, started_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, 'running', 0, 0, 0, ?)`,
-  ).run(runId, params.workspaceId, wf.id, wf.name, traceId, params.triggerSource ?? "manual", params.inputSummary, startedAt);
+    [runId, params.workspaceId, wf.id, wf.name, traceId, params.triggerSource ?? "manual", params.inputSummary, startedAt],
+  );
 
-  // Resolve primary agent for trace header
-  const firstAgent = db.prepare(`SELECT name FROM agents WHERE id = ?`).get(nodes[0].agentId);
-  upsertTrace({
+  const firstAgent = await db.get(`SELECT name FROM agents WHERE id = ?`, [nodes[0].agentId]);
+  await upsertTrace({
     traceId,
     workspaceId: params.workspaceId,
     runId,
@@ -508,31 +528,33 @@ export async function startWorkflowExecution(params: {
     totalTokens: 0,
     costUsd: 0,
     latencyMs: 0,
-    runtimeMode: providerMode,
+    runtimeMode: providerCfg.mode,
     startedAt,
   });
 
-  nodes.forEach((n, idx) => {
-    const ag = db.prepare(`SELECT name FROM agents WHERE id = ?`).get(n.agentId);
-    db.prepare(
+  for (let idx = 0; idx < nodes.length; idx++) {
+    const n = nodes[idx];
+    const ag = await db.get(`SELECT name FROM agents WHERE id = ?`, [n.agentId]);
+    await db.run(
       `INSERT INTO workflow_steps (id, run_id, workspace_id, step_key, step_order, agent_id, agent_name, task_title, tool_name, execution_group, status, input_payload)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
-    ).run(
-      newId("stp"),
-      runId,
-      params.workspaceId,
-      n.stepKey,
-      idx + 1,
-      n.agentId,
-      ag?.name ?? n.agentId,
-      n.taskTitle,
-      n.toolName,
-      n.executionGroup,
-      JSON.stringify({ inputSummary: params.inputSummary, simulateFailure: Boolean(n.simulateFailure) }),
+      [
+        newId("stp"),
+        runId,
+        params.workspaceId,
+        n.stepKey,
+        idx + 1,
+        n.agentId,
+        ag?.name ?? n.agentId,
+        n.taskTitle,
+        n.toolName,
+        n.executionGroup,
+        JSON.stringify({ inputSummary: params.inputSummary, simulateFailure: Boolean(n.simulateFailure) }),
+      ],
     );
-  });
+  }
 
-  recordLog({
+  await recordLog({
     workspaceId: params.workspaceId,
     traceId,
     runId,
@@ -542,7 +564,7 @@ export async function startWorkflowExecution(params: {
     message: `Started ${wf.execution_mode} workflow "${wf.name}" (${nodes.length} steps).`,
   });
 
-  appendAuditEvent({
+  await appendAuditEvent({
     workspaceId: params.workspaceId,
     actorType: "user",
     actorName: params.actorName,
@@ -554,36 +576,39 @@ export async function startWorkflowExecution(params: {
   });
 
   await drivePendingGroups({ workspaceId: params.workspaceId, runId });
-  return db.prepare(`SELECT * FROM workflow_runs WHERE id = ?`).get(runId);
+  return db.get(`SELECT * FROM workflow_runs WHERE id = ?`, [runId]);
 }
 
 export async function resumeWorkflowAfterApproval(workspaceId: string, runId: string, stepId: string) {
   await drivePendingGroups({ workspaceId, runId, approvedStepId: stepId });
   const db = getDb();
-  return db.prepare(`SELECT * FROM workflow_runs WHERE id = ?`).get(runId);
+  return db.get(`SELECT * FROM workflow_runs WHERE id = ?`, [runId]);
 }
 
 export async function retryWorkflowRun(workspaceId: string, runId: string, actorName: string) {
   const db = getDb();
-  const run = db.prepare(`SELECT * FROM workflow_runs WHERE id = ? AND workspace_id = ?`).get(runId, workspaceId);
+  const run = await db.get(`SELECT * FROM workflow_runs WHERE id = ? AND workspace_id = ?`, [runId, workspaceId]);
   if (!run) throw notFound("Workflow run");
 
-  // Reset failed or blocked steps back to pending (and clear simulateFailure flag so retry succeeds!)
-  const failedSteps = db
-    .prepare(`SELECT * FROM workflow_steps WHERE run_id = ? AND status IN ('failed', 'blocked')`)
-    .all(runId);
+  const failedSteps = await db.all(
+    `SELECT * FROM workflow_steps WHERE run_id = ? AND status IN ('failed', 'blocked')`,
+    [runId],
+  );
   if (failedSteps.length === 0) throw badRequest("No failed or blocked steps to retry in this run.");
 
   for (const st of failedSteps) {
     const payload = JSON.parse(st.input_payload || "{}");
     payload.simulateFailure = false;
-    db.prepare(
-      `UPDATE workflow_steps SET status = 'pending', error_message = NULL, input_payload = ? WHERE id = ?`,
-    ).run(JSON.stringify(payload), st.id);
+    await db.run(`UPDATE workflow_steps SET status = 'pending', error_message = NULL, input_payload = ? WHERE id = ?`, [
+      JSON.stringify(payload),
+      st.id,
+    ]);
   }
-  db.prepare(`UPDATE workflow_runs SET status = 'running', error_message = NULL, completed_at = NULL WHERE id = ?`).run(runId);
+  await db.run(`UPDATE workflow_runs SET status = 'running', error_message = NULL, completed_at = NULL WHERE id = ?`, [
+    runId,
+  ]);
 
-  recordLog({
+  await recordLog({
     workspaceId,
     traceId: run.trace_id,
     runId,
@@ -593,7 +618,7 @@ export async function retryWorkflowRun(workspaceId: string, runId: string, actor
     message: `Operator ${actorName} retried ${failedSteps.length} failed step(s).`,
   });
 
-  appendAuditEvent({
+  await appendAuditEvent({
     workspaceId,
     actorType: "user",
     actorName,
@@ -605,5 +630,5 @@ export async function retryWorkflowRun(workspaceId: string, runId: string, actor
   });
 
   await drivePendingGroups({ workspaceId, runId });
-  return db.prepare(`SELECT * FROM workflow_runs WHERE id = ?`).get(runId);
+  return db.get(`SELECT * FROM workflow_runs WHERE id = ?`, [runId]);
 }
