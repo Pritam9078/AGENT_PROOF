@@ -388,7 +388,22 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
               <div key={label} className="min-w-0 rounded-2xl border bg-secondary/35 p-3">
                 <div className="font-medium text-foreground">{label}</div>
                 <div className="mono mt-1 break-all text-[11px] text-muted-foreground">
-                  {addr || "Not configured in .env"}
+                  {addr ? (
+                    data.blockchain?.chainId === "11155111" ? (
+                      <a
+                        href={`https://sepolia.etherscan.io/address/${addr}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline decoration-dotted underline-offset-2 hover:text-foreground"
+                      >
+                        {addr}
+                      </a>
+                    ) : (
+                      addr
+                    )
+                  ) : (
+                    "Not configured in .env"
+                  )}
                 </div>
               </div>
             ))}
@@ -407,7 +422,19 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
                       <StatusBadge status={anc.simulated ? "pending" : "verified"} />
                     </div>
                     <div className="mono mt-1 break-all text-[11px] text-muted-foreground">
-                      Tx: {anc.tx_hash}
+                      Tx:{" "}
+                      {!anc.simulated && anc.chain_id === "11155111" ? (
+                        <a
+                          href={`https://sepolia.etherscan.io/tx/${anc.tx_hash}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="underline decoration-dotted underline-offset-2 hover:text-foreground"
+                        >
+                          {anc.tx_hash}
+                        </a>
+                      ) : (
+                        anc.tx_hash
+                      )}
                     </div>
                     <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-[11px] text-muted-foreground">
                       <span>Block #{anc.block_number} · Chain {anc.chain_id}</span>

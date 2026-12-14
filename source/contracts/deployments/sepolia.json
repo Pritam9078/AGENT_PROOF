@@ -1,0 +1,13 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "admin": "0x2f35dde62dcb85dc7d8c56b45ce7f16b9333a0a8",
+  "writer": "0x2f35dde62dcb85dc7d8c56b45ce7f16b9333a0a8",
+  "deployedAt": "2026-12-14T16:29:51.876Z",
+  "addresses": {
+    "IdentityRegistry": "0x1ae144275fcc562294dedd865042e19a1020dc32",
+    "AssetRegistry": "0xa159498238ad72fdc9c9612045d6e4272cafe808",
+    "AgentRegistry": "0x958f13977f74a43a95532fc0ac12a4e1a5a1ad6d",
+    "ProofRegistry": "0xfe7e6131e04a2f7209ef72896af27ed0cc10308e"
+  }
+}
