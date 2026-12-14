@@ -214,15 +214,15 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
         </div>
       ),
     },
-    { key: "version", header: "Version", cell: (a) => <span className="mono text-xs">{a.version}</span> },
-    { key: "model", header: "Model", cell: (a) => <span className="mono text-xs">{a.modelName}</span> },
+    { key: "version", header: "Version", cell: (a) => <span className="mono whitespace-nowrap text-xs">{a.version}</span> },
+    { key: "model", header: "Model", cell: (a) => <span className="mono whitespace-nowrap text-xs">{a.modelName}</span> },
     {
       key: "tools",
       header: "Tool Permissions",
       cell: (a) => (
-        <div className="flex flex-wrap gap-1 max-w-xs">
+        <div className="flex flex-wrap gap-1 min-w-[140px] max-w-xs">
           {a.tools.map((t) => (
-            <span key={t} className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">
+            <span key={t} className="whitespace-nowrap rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">
               {t}
             </span>
           ))}
@@ -235,7 +235,7 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
       key: "actions",
       header: "Lifecycle Controls",
       cell: (a) => (
-        <div className="flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
           {a.status !== "active" && (
             <PillButton size="sm" variant="outline" onClick={() => handleLifecycle(a.id, "start")} title="Start">
               <Play className="size-3.5" />

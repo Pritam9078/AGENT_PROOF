@@ -156,16 +156,23 @@ export function EvalsPage({ workspaceId }: { workspaceId: string }) {
       key: "pair",
       header: "Comparison",
       cell: (r) => (
-        <span className="mono text-xs">
-          {r.baseline_agent_name} ({r.baseline_model}) vs {r.candidate_agent_name} ({r.candidate_model})
-        </span>
+        <div className="space-y-0.5 text-xs">
+          <div className="whitespace-nowrap font-medium text-foreground">
+            {r.baseline_agent_name}{" "}
+            <span className="mono text-[11px] font-normal text-muted-foreground">({r.baseline_model})</span>
+          </div>
+          <div className="whitespace-nowrap text-muted-foreground">
+            vs <span className="font-medium text-foreground">{r.candidate_agent_name}</span>{" "}
+            <span className="mono text-[11px]">({r.candidate_model})</span>
+          </div>
+        </div>
       ),
     },
     {
       key: "scores",
       header: "Scores",
       cell: (r) => (
-        <span className="font-semibold text-xs">
+        <span className="whitespace-nowrap font-semibold text-xs tabular-nums">
           {r.baseline_score} vs {r.candidate_score}
         </span>
       ),
@@ -174,12 +181,12 @@ export function EvalsPage({ workspaceId }: { workspaceId: string }) {
       key: "winner",
       header: "Winner",
       cell: (r) => (
-        <span className="inline-flex items-center rounded-full border bg-secondary px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-foreground">
+        <span className="inline-flex whitespace-nowrap items-center rounded-full border bg-secondary px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-foreground">
           {r.winner}
         </span>
       ),
     },
-    { key: "at", header: "Run At", cell: (r) => <span className="text-xs text-muted-foreground">{fmtTime(r.created_at)}</span> },
+    { key: "at", header: "Run At", cell: (r) => <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">{fmtTime(r.created_at)}</span> },
   ];
 
   return (

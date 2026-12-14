@@ -18,7 +18,6 @@ import {
   X,
 } from "lucide-react";
 import { BrandLogo, cn, PillButton } from "@/components/ap/Kit";
-import { Footer } from "@/components/ap/Footer";
 import type { AuthenticatedUser } from "@/services/api";
 import type { Workspace } from "@/types";
 
@@ -384,15 +383,9 @@ export function ControlTowerLayout({
           </div>
         </header>
 
-        <main className="relative z-10 mx-auto w-full max-w-[1400px] min-w-0 flex-1 px-3.5 py-5 sm:px-6 sm:py-6 lg:px-8">
+        <main className="relative z-10 mx-auto w-full max-w-[1400px] min-w-0 flex-1 px-3.5 pt-5 pb-24 sm:px-6 sm:pt-6 lg:px-8 lg:pb-8">
           {children}
         </main>
-        <Footer
-          variant="compact"
-          isAuthenticated
-          isAdmin={user.role === "admin"}
-          onNavigateModule={onNavigate}
-        />
 
         {/* Dedicated Mobile Bottom Tab Bar (< lg) */}
         <nav
