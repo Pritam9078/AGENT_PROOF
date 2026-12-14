@@ -109,7 +109,7 @@ export function ControlTowerLayout({
   ];
 
   const renderNav = (closeDrawer?: () => void) => (
-    <nav className="flex flex-col gap-5" aria-label="Control Tower Navigation">
+    <nav className="flex flex-col gap-3.5" aria-label="Control Tower Navigation">
       {groups.map((g) => (
         <div key={g.title}>
           <div className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -157,22 +157,6 @@ export function ControlTowerLayout({
           <BrandLogo onClick={() => onNavigate("overview")} />
         </div>
         <div className="mt-6 flex-1 overflow-y-auto">{renderNav()}</div>
-        <div className="mt-4 rounded-2xl border bg-secondary/60 p-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Runtime Plane
-          </div>
-          <div className="mt-1 flex items-center gap-2 text-xs font-medium text-foreground">
-            <span className="size-2 rounded-full bg-[var(--risk-ok)]" />
-            {runtimeMode === "groq"
-              ? "Groq Live LLM"
-              : runtimeMode === "openai_compat"
-                ? "Live LLM Provider"
-                : "Deterministic Simulator"}
-          </div>
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            Governance & audit chain run deterministically regardless of model mode.
-          </p>
-        </div>
       </aside>
 
       {/* Mobile slide-over drawer */}
