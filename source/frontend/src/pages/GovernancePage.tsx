@@ -1,0 +1,363 @@
+import { useEffect, useState } from "react";
+import { CheckCircle2, Plus, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+import {
+  ErrorState,
+  fmtTime,
+  LoadingState,
+  PageHeader,
+  PillButton,
+  SectionHeading,
+  SeverityBadge,
+  StatusBadge,
+} from "@/components/ap/Kit";
+import { DataTable, type Column } from "@/components/ap/DataTable";
+import { Modal } from "@/components/ui/Modal";
+import { apiRequest } from "@/services/api";
+import type { PolicyItem, Severity } from "@/types";
+
+interface GovernanceResponse {
+  policies: PolicyItem[];
+  alerts: Array<{
+    id: string;
+    policy_name: string;
+    agent_name: string;
+    severity: Severity;
+    title: string;
+    detail: string;
+    status: string;
+    created_at: string;
+  }>;
+  auditLogs: Array<{
+    id: string;
+    seq: number;
+    actor_type: string;
+    actor_name: string;
+    action: string;
+    resource_type: string;
+    resource_id: string;
+    outcome: string;
+    event_hash: string;
+    created_at: string;
+  }>;
+  chainStatus: {
+    valid: boolean;
+    checkedCount: number;
+    brokenAtSeq: number | null;
+    reason: string;
+    headHash: string;
+  };
+  roleMatrix: Record<string, string[]>;
+}
+
+export function GovernancePage({ workspaceId }: { workspaceId: string }) {
+  const [data, setData] = useState<GovernanceResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+
+  // Create policy form
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [ruleType, setRuleType] = useState<PolicyItem["ruleType"]>("hitl_gate");
+  const [toolsText, setToolsText] = useState("deploy_patch");
+  const [maxTokens, setMaxTokens] = useState("12000");
+  const [maxCost, setMaxCost] = useState("1.5");
+  const [riskLevel, setRiskLevel] = useState<Severity>("high");
+
+  const load = () => {
+    setLoading(true);
+    setError(null);
+    apiRequest<GovernanceResponse>("/governance")
+      .then(setData)
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(load, [workspaceId]);
+
+  const togglePolicy = async (pol: PolicyItem) => {
+    try {
+      await apiRequest(`/governance/policies/${pol.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ enabled: !pol.enabled }),
+      });
+      toast.success(`Policy "${pol.name}" ${!pol.enabled ? "enabled" : "disabled"}`);
+      load();
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  };
+
+  const resolveAlert = async (alertId: string) => {
+    try {
+      await apiRequest(`/governance/alerts/${alertId}/resolve`, { method: "POST" });
+      toast.success("Policy alert marked resolved");
+      load();
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  };
+
+  const verifyChain = async () => {
+    try {
+      const res = await apiRequest<GovernanceResponse["chainStatus"]>("/governance/audit/verify");
+      if (res.valid) {
+        toast.success(`Verified ${res.checkedCount} sequential audit records (SHA-256 intact)`);
+      } else {
+        toast.error(res.reason);
+      }
+      load();
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  };
+
+  const handleCreatePolicy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const tools = toolsText.split(",").map((s) => s.trim()).filter(Boolean);
+    try {
+      await apiRequest("/governance/policies", {
+        method: "POST",
+        body: JSON.stringify({
+          name,
+          description,
+          ruleType,
+          targetScope: "all_agents",
+          restrictedTools: ruleType === "tool_restriction" ? tools : [],
+          hitlTools: ruleType === "hitl_gate" ? tools : [],
+          maxTokensLimit: Number(maxTokens),
+          maxCostUsd: Number(maxCost),
+          riskLevel,
+        }),
+      });
+      toast.success(`Policy "${name}" activated`);
+      setCreateOpen(false);
+      setName("");
+      setDescription("");
+      load();
+    } catch (err: any) {
+      toast.error(err.message);
+    }
+  };
+
+  if (loading && !data) return <LoadingState label="Loading governance & audit plane…" />;
+  if (error || !data) return <ErrorState title="Could not load governance" description={error ?? "Error"} retry={load} />;
+
+  const policyCols: Column<PolicyItem>[] = [
+    {
+      key: "name",
+      header: "Policy",
+      cell: (p) => (
+        <div>
+          <div className="font-medium text-foreground">{p.name}</div>
+          <div className="text-xs text-muted-foreground">{p.description}</div>
+        </div>
+      ),
+    },
+    { key: "type", header: "Rule Type", cell: (p) => <span className="mono text-xs">{p.ruleType}</span> },
+    { key: "risk", header: "Risk", cell: (p) => <SeverityBadge severity={p.riskLevel} /> },
+    { key: "ver", header: "Version", cell: (p) => <span className="mono text-xs">v{p.version}</span> },
+    {
+      key: "state",
+      header: "Enforcement",
+      cell: (p) => (
+        <PillButton size="sm" variant={p.enabled ? "primary" : "outline"} onClick={() => togglePolicy(p)}>
+          {p.enabled ? "Active" : "Disabled"}
+        </PillButton>
+      ),
+    },
+  ];
+
+  const auditCols: Column<GovernanceResponse["auditLogs"][number]>[] = [
+    { key: "seq", header: "#", cell: (a) => <span className="mono text-xs">#{a.seq}</span> },
+    { key: "actor", header: "Actor", cell: (a) => <span className="font-medium">{a.actor_name}</span> },
+    { key: "action", header: "Action", cell: (a) => <span className="mono text-xs">{a.action}</span> },
+    { key: "outcome", header: "Outcome", cell: (a) => <StatusBadge status={a.outcome} /> },
+    {
+      key: "hash",
+      header: "Event Hash (SHA-256)",
+      cell: (a) => <span className="mono text-xs text-muted-foreground">{a.event_hash.slice(0, 18)}…</span>,
+    },
+    { key: "at", header: "Recorded", cell: (a) => <span className="text-xs text-muted-foreground">{fmtTime(a.created_at)}</span> },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Governance Center"
+        description="Configure deterministic execution policies, restrict sensitive tools, monitor risk alerts, and verify the SHA-256 audit hash chain."
+        actions={
+          <>
+            <PillButton variant="outline" onClick={verifyChain}>
+              <ShieldCheck className="size-4" /> Verify Audit Chain
+            </PillButton>
+            <PillButton onClick={() => setCreateOpen(true)}>
+              <Plus className="size-4" /> New Policy
+            </PillButton>
+          </>
+        }
+      />
+
+      {/* Chain Integrity Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border bg-card px-6 py-4 shadow-xs">
+        <div className="flex items-center gap-3">
+          <CheckCircle2 className={`size-5 ${data.chainStatus.valid ? "text-[var(--risk-ok)]" : "text-[var(--risk-critical)]"}`} />
+          <div>
+            <div className="text-sm font-medium text-foreground">
+              {data.chainStatus.valid
+                ? `Audit Chain Verified (${data.chainStatus.checkedCount} sequential SHA-256 records)`
+                : data.chainStatus.reason}
+            </div>
+            <div className="mono text-xs text-muted-foreground">Head hash: {data.chainStatus.headHash.slice(0, 32)}…</div>
+          </div>
+        </div>
+        <StatusBadge status={data.chainStatus.valid ? "verified" : "failed"} />
+      </div>
+
+      {/* Policies */}
+      <div className="rounded-3xl border bg-card p-6 shadow-xs">
+        <SectionHeading title="Deterministic Governance Policies" description="Evaluated synchronously before every agent tool call" />
+        <DataTable caption="Governance Policies" columns={policyCols} rows={data.policies} rowKey={(p) => p.id} />
+      </div>
+
+      {/* Alerts & RBAC Matrix */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="rounded-3xl border bg-card p-6 shadow-xs">
+          <SectionHeading title="Policy Violation & Escalation Alerts" description="Real-time governance events requiring review" />
+          <div className="space-y-3">
+            {data.alerts.map((al) => (
+              <div key={al.id} className="rounded-2xl border bg-secondary/35 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <SeverityBadge severity={al.severity} />
+                    <span className="font-medium text-sm">{al.title}</span>
+                  </div>
+                  <StatusBadge status={al.status} />
+                </div>
+                <p className="mt-1.5 text-xs text-muted-foreground">{al.detail}</p>
+                <div className="mt-2.5 flex items-center justify-between text-xs text-muted-foreground">
+                  <span>
+                    Agent: <strong className="text-foreground">{al.agent_name}</strong> · {fmtTime(al.created_at)}
+                  </span>
+                  {al.status !== "resolved" && (
+                    <PillButton size="sm" variant="outline" onClick={() => resolveAlert(al.id)}>
+                      Mark Resolved
+                    </PillButton>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-3xl border bg-card p-6 shadow-xs">
+          <SectionHeading title="RBAC Capability Matrix" description="Enforced server-side on every Control Tower endpoint" />
+          <div className="space-y-3">
+            {Object.entries(data.roleMatrix).map(([roleName, caps]) => (
+              <div key={roleName} className="rounded-2xl border bg-secondary/30 p-3">
+                <div className="text-xs font-semibold uppercase tracking-wide text-foreground">{roleName}</div>
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {caps.map((c) => (
+                    <span key={c} className="mono rounded-full border bg-card px-2 py-0.5 text-[10px] text-muted-foreground">
+                      {c}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Audit Log */}
+      <div className="rounded-3xl border bg-card p-6 shadow-xs">
+        <SectionHeading title="Immutable Audit Trail" description="Append-only sequential hash chain across agents and operators" />
+        <DataTable caption="Audit Logs" columns={auditCols} rows={data.auditLogs} rowKey={(a) => a.id} pageSize={8} />
+      </div>
+
+      {/* Create Policy Modal */}
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Create Governance Policy"
+        description="Enforce tool restrictions, HITL gates, or budget thresholds across agents."
+      >
+        <form onSubmit={handleCreatePolicy} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Policy Name</label>
+              <input
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Restrict External Payouts"
+                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Rule Type</label>
+              <select
+                value={ruleType}
+                onChange={(e) => setRuleType(e.target.value as any)}
+                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+              >
+                <option value="hitl_gate">HITL Gate (Require Human Approval)</option>
+                <option value="tool_restriction">Tool Restriction (Hard Block)</option>
+                <option value="budget_cap">Budget Cap (Token / Cost Threshold)</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="text-xs font-medium text-muted-foreground">Description</label>
+            <input
+              required
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Explain why and when this rule triggers…"
+              className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Target Tools (comma-sep)</label>
+              <input
+                value={toolsText}
+                onChange={(e) => setToolsText(e.target.value)}
+                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Max Tokens</label>
+              <input
+                type="number"
+                value={maxTokens}
+                onChange={(e) => setMaxTokens(e.target.value)}
+                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Risk Severity</label>
+              <select
+                value={riskLevel}
+                onChange={(e) => setRiskLevel(e.target.value as Severity)}
+                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+              >
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="critical">Critical</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <PillButton variant="outline" onClick={() => setCreateOpen(false)}>
+              Cancel
+            </PillButton>
+            <PillButton type="submit">Activate Policy</PillButton>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

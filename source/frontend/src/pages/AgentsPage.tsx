@@ -1,0 +1,454 @@
+import { useEffect, useMemo, useState } from "react";
+import { Pause, Play, Plus, RotateCw, Square } from "lucide-react";
+import { toast } from "sonner";
+import {
+  ErrorState,
+  FilterBar,
+  fmtTime,
+  LoadingState,
+  PageHeader,
+  PillButton,
+  SectionHeading,
+  StatusBadge,
+} from "@/components/ap/Kit";
+import { DataTable, type Column } from "@/components/ap/DataTable";
+import { Modal } from "@/components/ui/Modal";
+import { apiRequest } from "@/services/api";
+import type { AgentItem } from "@/types";
+
+export function AgentsPage({ workspaceId }: { workspaceId: string }) {
+  const [agents, setAgents] = useState<AgentItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [selected, setSelected] = useState<AgentItem | null>(null);
+
+  // Register form state
+  const [name, setName] = useState("");
+  const [roleTitle, setRoleTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [modelName, setModelName] = useState("gpt-4o-mini");
+  const [capsText, setCapsText] = useState("task_planning, data_synthesis");
+  const [toolsText, setToolsText] = useState("query_knowledge, verify_policy");
+  const [maxTokens, setMaxTokens] = useState("10000");
+  const [costLimit, setCostLimit] = useState("2.0");
+  const [submitting, setSubmitting] = useState(false);
+
+  // Version bump form state
+  const [newVer, setNewVer] = useState("");
+  const [newModel, setNewModel] = useState("gpt-4o");
+  const [changelog, setChangelog] = useState("");
+
+  const load = () => {
+    setLoading(true);
+    setError(null);
+    apiRequest<{ items: AgentItem[] }>("/agents")
+      .then((res) => setAgents(res.items))
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(load, [workspaceId]);
+
+  const filtered = useMemo(() => {
+    return agents.filter((a) => {
+      if (statusFilter !== "all" && a.status !== statusFilter) return false;
+      if (search) {
+        const q = search.toLowerCase();
+        return (
+          a.name.toLowerCase().includes(q) ||
+          a.roleTitle.toLowerCase().includes(q) ||
+          a.modelName.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [agents, search, statusFilter]);
+
+  const openDetails = async (id: string) => {
+    try {
+      const full = await apiRequest<AgentItem>(`/agents/${id}`);
+      setSelected(full);
+      setNewVer("");
+      setNewModel(full.modelName);
+      setChangelog("");
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  };
+
+  const handleLifecycle = async (agentId: string, action: "start" | "pause" | "stop" | "restart") => {
+    try {
+      const updated = await apiRequest<AgentItem>(`/agents/${agentId}/lifecycle`, {
+        method: "POST",
+        body: JSON.stringify({ action }),
+      });
+      toast.success(`Agent ${updated.name}: ${action} completed`);
+      load();
+      if (selected?.id === agentId) setSelected(updated);
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  };
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      await apiRequest("/agents", {
+        method: "POST",
+        body: JSON.stringify({
+          name,
+          roleTitle,
+          description,
+          modelProvider: "simulator",
+          modelName,
+          capabilities: capsText.split(",").map((s) => s.trim()).filter(Boolean),
+          tools: toolsText.split(",").map((s) => s.trim()).filter(Boolean),
+          maxTokensPerRun: Number(maxTokens),
+          costLimitUsd: Number(costLimit),
+        }),
+      });
+      toast.success(`Registered agent ${name}`);
+      setRegisterOpen(false);
+      setName("");
+      setRoleTitle("");
+      setDescription("");
+      load();
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleBumpVersion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selected) return;
+    try {
+      const updated = await apiRequest<AgentItem>(`/agents/${selected.id}/versions`, {
+        method: "POST",
+        body: JSON.stringify({
+          version: newVer,
+          modelProvider: selected.modelProvider,
+          modelName: newModel,
+          changelog,
+        }),
+      });
+      toast.success(`Deployed ${newVer} for ${updated.name}`);
+      setSelected(updated);
+      setNewVer("");
+      setChangelog("");
+      load();
+    } catch (err: any) {
+      toast.error(err.message);
+    }
+  };
+
+  const cols: Column<AgentItem>[] = [
+    {
+      key: "name",
+      header: "Agent",
+      cell: (a) => (
+        <div>
+          <div className="font-medium text-foreground">{a.name}</div>
+          <div className="text-xs text-muted-foreground">{a.roleTitle}</div>
+        </div>
+      ),
+    },
+    { key: "version", header: "Version", cell: (a) => <span className="mono text-xs">{a.version}</span> },
+    { key: "model", header: "Model", cell: (a) => <span className="mono text-xs">{a.modelName}</span> },
+    {
+      key: "tools",
+      header: "Tool Permissions",
+      cell: (a) => (
+        <div className="flex flex-wrap gap-1 max-w-xs">
+          {a.tools.map((t) => (
+            <span key={t} className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">
+              {t}
+            </span>
+          ))}
+        </div>
+      ),
+    },
+    { key: "status", header: "Status", cell: (a) => <StatusBadge status={a.status} /> },
+    { key: "health", header: "Health", cell: (a) => <StatusBadge status={a.health} /> },
+    {
+      key: "actions",
+      header: "Lifecycle Controls",
+      cell: (a) => (
+        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+          {a.status !== "active" && (
+            <PillButton size="sm" variant="outline" onClick={() => handleLifecycle(a.id, "start")} title="Start">
+              <Play className="size-3.5" />
+            </PillButton>
+          )}
+          {a.status === "active" && (
+            <PillButton size="sm" variant="outline" onClick={() => handleLifecycle(a.id, "pause")} title="Pause">
+              <Pause className="size-3.5" />
+            </PillButton>
+          )}
+          <PillButton size="sm" variant="outline" onClick={() => handleLifecycle(a.id, "restart")} title="Restart">
+            <RotateCw className="size-3.5" />
+          </PillButton>
+          {a.status !== "stopped" && (
+            <PillButton size="sm" variant="outline" onClick={() => handleLifecycle(a.id, "stop")} title="Stop">
+              <Square className="size-3.5" />
+            </PillButton>
+          )}
+        </div>
+      ),
+    },
+  ];
+
+  if (loading) return <LoadingState label="Loading agent directory…" />;
+  if (error) return <ErrorState title="Failed to load agents" description={error} retry={load} />;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Agent Management"
+        description="Register autonomous agents, configure model bindings and tool allowlists, inspect versions, and control live execution state."
+        actions={
+          <PillButton onClick={() => setRegisterOpen(true)}>
+            <Plus className="size-4" /> Register Agent
+          </PillButton>
+        }
+      />
+
+      <div className="rounded-3xl border bg-card p-6 shadow-xs">
+        <FilterBar search={search} onSearch={setSearch} placeholder="Search agent name, role, or model…">
+          {(["all", "active", "paused", "stopped"] as const).map((st) => (
+            <PillButton
+              key={st}
+              size="sm"
+              variant={statusFilter === st ? "primary" : "outline"}
+              onClick={() => setStatusFilter(st)}
+              className="capitalize"
+            >
+              {st}
+            </PillButton>
+          ))}
+        </FilterBar>
+
+        <DataTable
+          caption="Agent Directory"
+          columns={cols}
+          rows={filtered}
+          rowKey={(a) => a.id}
+          onRowClick={(a) => openDetails(a.id)}
+        />
+      </div>
+
+      {/* Register Agent Modal */}
+      <Modal
+        open={registerOpen}
+        onClose={() => setRegisterOpen(false)}
+        title="Register Autonomous Agent"
+        description="Define identity, model configuration, permitted tools, and deterministic execution ceilings."
+      >
+        <form onSubmit={handleRegister} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Agent Name</label>
+              <input
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. DeployGuard-06"
+                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Role Title</label>
+              <input
+                required
+                value={roleTitle}
+                onChange={(e) => setRoleTitle(e.target.value)}
+                placeholder="e.g. Release Verification"
+                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="text-xs font-medium text-muted-foreground">Description</label>
+            <textarea
+              required
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Describe operational remit and safety scope…"
+              className="mt-1 w-full rounded-xl border bg-background p-3 text-sm"
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Model</label>
+              <select
+                value={modelName}
+                onChange={(e) => setModelName(e.target.value)}
+                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+              >
+                <option value="gpt-4o-mini">gpt-4o-mini</option>
+                <option value="gpt-4o">gpt-4o</option>
+                <option value="claude-3-5-sonnet">claude-3-5-sonnet</option>
+                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                <option value="llama-3.3-70b">llama-3.3-70b</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Max Tokens / Run</label>
+              <input
+                type="number"
+                value={maxTokens}
+                onChange={(e) => setMaxTokens(e.target.value)}
+                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Cost Cap (USD)</label>
+              <input
+                type="number"
+                step="0.1"
+                value={costLimit}
+                onChange={(e) => setCostLimit(e.target.value)}
+                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="text-xs font-medium text-muted-foreground">Capabilities (comma-separated)</label>
+            <input
+              value={capsText}
+              onChange={(e) => setCapsText(e.target.value)}
+              className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-muted-foreground">Tool Allowlist (comma-separated)</label>
+            <input
+              value={toolsText}
+              onChange={(e) => setToolsText(e.target.value)}
+              className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <PillButton variant="outline" onClick={() => setRegisterOpen(false)}>
+              Cancel
+            </PillButton>
+            <PillButton type="submit" disabled={submitting}>
+              {submitting ? "Registering…" : "Create Agent"}
+            </PillButton>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Agent Details & Versioning Modal */}
+      <Modal
+        open={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        title={selected?.name ?? "Agent Details"}
+        description={selected?.roleTitle}
+      >
+        {selected && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge status={selected.status} />
+              <StatusBadge status={selected.health} />
+              <span className="mono rounded-full border px-2.5 py-0.5 text-xs">{selected.version}</span>
+              <span className="mono rounded-full bg-secondary px-2.5 py-0.5 text-xs">{selected.modelName}</span>
+            </div>
+
+            <p className="text-sm text-muted-foreground">{selected.description}</p>
+
+            <div className="grid grid-cols-3 gap-3 rounded-2xl border bg-secondary/40 p-3 text-center">
+              <div>
+                <div className="text-xs text-muted-foreground">Avg Latency</div>
+                <div className="font-display text-lg font-medium">{selected.avgLatencyMs} ms</div>
+              </div>
+              <div>
+                <div className="text-xs text-muted-foreground">Success Rate</div>
+                <div className="font-display text-lg font-medium">{selected.successRate}%</div>
+              </div>
+              <div>
+                <div className="text-xs text-muted-foreground">Total Runs</div>
+                <div className="font-display text-lg font-medium">{selected.totalRuns}</div>
+              </div>
+            </div>
+
+            <div>
+              <SectionHeading title="Capabilities & Tool Allowlist" />
+              <div className="flex flex-wrap gap-1.5">
+                {selected.capabilities.map((c) => (
+                  <span key={c} className="rounded-full border px-2.5 py-0.5 text-xs text-foreground">
+                    cap: {c}
+                  </span>
+                ))}
+                {selected.tools.map((t) => (
+                  <span key={t} className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+                    tool: {t}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="border-t pt-4">
+              <SectionHeading title="Deploy New Agent Version" />
+              <form onSubmit={handleBumpVersion} className="grid gap-2 sm:grid-cols-3">
+                <input
+                  required
+                  value={newVer}
+                  onChange={(e) => setNewVer(e.target.value)}
+                  placeholder="e.g. v2.5.0"
+                  className="h-9 rounded-xl border bg-background px-3 text-xs"
+                />
+                <select
+                  value={newModel}
+                  onChange={(e) => setNewModel(e.target.value)}
+                  className="h-9 rounded-xl border bg-background px-3 text-xs"
+                >
+                  <option value="gpt-4o-mini">gpt-4o-mini</option>
+                  <option value="gpt-4o">gpt-4o</option>
+                  <option value="claude-3-5-sonnet">claude-3-5-sonnet</option>
+                  <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                </select>
+                <input
+                  required
+                  value={changelog}
+                  onChange={(e) => setChangelog(e.target.value)}
+                  placeholder="Release changelog…"
+                  className="h-9 rounded-xl border bg-background px-3 text-xs"
+                />
+                <div className="sm:col-span-3 flex justify-end">
+                  <PillButton type="submit" size="sm">
+                    Publish Version
+                  </PillButton>
+                </div>
+              </form>
+            </div>
+
+            {selected.versions && selected.versions.length > 0 && (
+              <div>
+                <SectionHeading title="Version History" />
+                <div className="max-h-36 space-y-1.5 overflow-y-auto">
+                  {selected.versions.map((v) => (
+                    <div key={v.id} className="flex items-center justify-between rounded-xl border px-3 py-2 text-xs">
+                      <div>
+                        <span className="mono font-semibold">{v.version}</span> ·{" "}
+                        <span className="text-muted-foreground">{v.model_name}</span> — {v.changelog}
+                      </div>
+                      <span className="text-muted-foreground">{fmtTime(v.created_at)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}

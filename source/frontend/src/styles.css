@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+/*
+ * AgentProof design system — faithful to PoisonGuard's soft-gradient fintech aesthetic:
+ * crisp off-white surfaces, rounded-3xl cards, pill buttons, near-black primary ink,
+ * subtle sky -> periwinkle -> violet aurora ambient mesh, and restrained status tones.
+ */
+
+@theme inline {
+  --font-display: "Inter Tight", "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+:root {
+  --radius: 1rem;
+  --background: oklch(0.988 0.003 260);
+  --foreground: oklch(0.19 0.014 265);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.19 0.014 265);
+  --primary: oklch(0.19 0.014 265);
+  --primary-foreground: oklch(0.99 0.002 260);
+  --secondary: oklch(0.955 0.005 260);
+  --secondary-foreground: oklch(0.19 0.014 265);
+  --muted: oklch(0.955 0.005 260);
+  --muted-foreground: oklch(0.52 0.02 262);
+  --accent: oklch(0.94 0.02 272);
+  --accent-foreground: oklch(0.19 0.014 265);
+  --destructive: oklch(0.53 0.19 25);
+  --border: oklch(0.92 0.006 260);
+  --input: oklch(0.92 0.006 260);
+  --ring: oklch(0.74 0.09 273);
+
+  --grad-sky: oklch(0.91 0.045 255);
+  --grad-peri: oklch(0.75 0.1 273);
+  --grad-violet: oklch(0.73 0.11 296);
+  --grad-pink: oklch(0.88 0.05 320);
+
+  --risk-critical: oklch(0.5 0.19 25);
+  --risk-high: oklch(0.58 0.16 45);
+  --risk-medium: oklch(0.63 0.12 75);
+  --risk-low: oklch(0.55 0.16 260);
+  --risk-ok: oklch(0.53 0.13 155);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+  }
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.aurora-backdrop {
+  position: relative;
+}
+
+.aurora-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(52% 60% at 12% 8%, var(--grad-sky) 0%, transparent 70%),
+    radial-gradient(48% 55% at 78% 0%, var(--grad-peri) 0%, transparent 72%),
+    radial-gradient(55% 60% at 92% 42%, var(--grad-violet) 0%, transparent 74%),
+    radial-gradient(40% 50% at 30% 34%, var(--grad-pink) 0%, transparent 76%);
+  filter: blur(28px);
+  opacity: 0.45;
+}
+
+/* Native <dialog> scroll containment & accessible modal styles per Modern Web Guidance */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  max-width: min(92vw, 42rem);
+  width: 100%;
+  border-radius: 1.5rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--card-foreground);
+  padding: 0;
+  box-shadow: 0 24px 60px -15px rgba(15, 17, 21, 0.22);
+}
+
+dialog::backdrop {
+  background: rgba(15, 17, 21, 0.35);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
