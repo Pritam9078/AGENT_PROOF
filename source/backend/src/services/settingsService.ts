@@ -23,13 +23,12 @@ export async function listWorkspaces(userEmail?: string) {
 
 export async function getSettings(workspaceId: string) {
   const db = getDb();
-  const ws = await db.get(`SELECT * FROM workspaces WHERE id = ?`, [workspaceId]);
-  if (!ws) throw notFound("Workspace");
-
-  const settings = await db.get(`SELECT * FROM workspace_settings WHERE workspace_id = ?`, [workspaceId]);
-  const users = await db.all(`SELECT * FROM workspace_users WHERE workspace_id = ? ORDER BY created_at ASC`, [
-    workspaceId,
+  const [ws, settings, users] = await Promise.all([
+    db.get(`SELECT * FROM workspaces WHERE id = ?`, [workspaceId]),
+    db.get(`SELECT * FROM workspace_settings WHERE workspace_id = ?`, [workspaceId]),
+    db.all(`SELECT * FROM workspace_users WHERE workspace_id = ? ORDER BY created_at ASC`, [workspaceId]),
   ]);
+  if (!ws) throw notFound("Workspace");
 
   return {
     workspace: ws,

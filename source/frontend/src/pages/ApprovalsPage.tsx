@@ -13,7 +13,7 @@ import {
   StatusBadge,
 } from "@/components/ap/Kit";
 import { Modal } from "@/components/ui/Modal";
-import { apiRequest } from "@/services/api";
+import { apiRequest, getCachedApi } from "@/services/api";
 import type { ApprovalItem } from "@/types";
 
 export function ApprovalsPage({
@@ -23,9 +23,10 @@ export function ApprovalsPage({
   workspaceId: string;
   onApprovalsChanged: () => void;
 }) {
-  const [items, setItems] = useState<ApprovalItem[]>([]);
+  const initialCached = getCachedApi<{ items: ApprovalItem[] }>("/approvals?status=all", workspaceId);
+  const [items, setItems] = useState<ApprovalItem[]>(initialCached?.items ?? []);
   const [filter, setFilter] = useState<"all" | "pending" | "approved" | "rejected">("all");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialCached);
   const [error, setError] = useState<string | null>(null);
 
   const [reviewing, setReviewing] = useState<{ item: ApprovalItem; decision: "approved" | "rejected" } | null>(null);
@@ -33,11 +34,20 @@ export function ApprovalsPage({
   const [submitting, setSubmitting] = useState(false);
 
   const load = () => {
-    setLoading(true);
+    const reqPath = `/approvals?status=${filter}`;
+    const cached = getCachedApi<{ items: ApprovalItem[] }>(reqPath, workspaceId);
+    if (cached) {
+      setItems(cached.items);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
-    apiRequest<{ items: ApprovalItem[] }>(`/approvals?status=${filter}`)
+    apiRequest<{ items: ApprovalItem[] }>(reqPath)
       .then((res) => setItems(res.items))
-      .catch((e) => setError(e.message))
+      .catch((e) => {
+        if (!getCachedApi(reqPath, workspaceId)) setError(e.message);
+      })
       .finally(() => setLoading(false));
   };
 

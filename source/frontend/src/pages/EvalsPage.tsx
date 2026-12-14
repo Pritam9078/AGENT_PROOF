@@ -21,7 +21,7 @@ import {
   StatusBadge,
 } from "@/components/ap/Kit";
 import { DataTable, type Column } from "@/components/ap/DataTable";
-import { apiRequest } from "@/services/api";
+import { apiRequest, getCachedApi } from "@/services/api";
 import type { AgentItem } from "@/types";
 
 interface EvalRun {
@@ -60,22 +60,33 @@ const EVAL_PRESETS = [
 ];
 
 export function EvalsPage({ workspaceId }: { workspaceId: string }) {
-  const [agents, setAgents] = useState<AgentItem[]>([]);
-  const [evals, setEvals] = useState<EvalRun[]>([]);
-  const [selected, setSelected] = useState<EvalRun | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cachedAg = getCachedApi<{ items: AgentItem[] }>("/agents", workspaceId);
+  const cachedEv = getCachedApi<{ items: EvalRun[] }>("/evals", workspaceId);
+  const [agents, setAgents] = useState<AgentItem[]>(cachedAg?.items ?? []);
+  const [evals, setEvals] = useState<EvalRun[]>(cachedEv?.items ?? []);
+  const [selected, setSelected] = useState<EvalRun | null>(cachedEv?.items?.[0] ?? null);
+  const [loading, setLoading] = useState(!(cachedAg && cachedEv));
   const [error, setError] = useState<string | null>(null);
 
   const [scenarioName, setScenarioName] = useState(EVAL_PRESETS[0].name);
   const [prompt, setPrompt] = useState(EVAL_PRESETS[0].prompt);
-  const [baseAgentId, setBaseAgentId] = useState("");
-  const [candAgentId, setCandAgentId] = useState("");
+  const [baseAgentId, setBaseAgentId] = useState(cachedAg?.items?.[0]?.id ?? "");
+  const [candAgentId, setCandAgentId] = useState(cachedAg?.items?.[1]?.id ?? cachedAg?.items?.[0]?.id ?? "");
   const [baseModel, setBaseModel] = useState("openai/gpt-oss-20b");
   const [candModel, setCandModel] = useState("openai/gpt-oss-120b");
   const [running, setRunning] = useState(false);
 
   const load = () => {
-    setLoading(true);
+    const cAg = getCachedApi<{ items: AgentItem[] }>("/agents", workspaceId);
+    const cEv = getCachedApi<{ items: EvalRun[] }>("/evals", workspaceId);
+    if (cAg && cEv) {
+      setAgents(cAg.items);
+      setEvals(cEv.items);
+      setSelected((prev) => (prev && cEv.items.find((e) => e.id === prev.id)) ?? cEv.items[0] ?? null);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     Promise.all([
       apiRequest<{ items: AgentItem[] }>("/agents"),
@@ -98,7 +109,9 @@ export function EvalsPage({ workspaceId }: { workspaceId: string }) {
           (prev && evRes.items.find((e) => e.id === prev.id)) ?? evRes.items[0] ?? null,
         );
       })
-      .catch((e) => setError(e.message))
+      .catch((e) => {
+        if (!getCachedApi("/evals", workspaceId)) setError(e.message);
+      })
       .finally(() => setLoading(false));
   };
 

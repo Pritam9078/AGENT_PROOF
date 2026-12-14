@@ -24,7 +24,7 @@ import {
 } from "@/components/ap/Kit";
 import { DataTable, type Column } from "@/components/ap/DataTable";
 import { Modal } from "@/components/ui/Modal";
-import { apiDownload, apiRequest } from "@/services/api";
+import { apiDownload, apiRequest, getCachedApi } from "@/services/api";
 import type { RoleName, Workspace } from "@/types";
 
 interface AdminOverviewResponse {
@@ -77,8 +77,9 @@ export function AdminPage({
   currentUserId: string;
   onWorkspacesUpdated: () => void;
 }) {
-  const [data, setData] = useState<AdminOverviewResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialCached = getCachedApi<AdminOverviewResponse>("/admin/overview", workspaceId);
+  const [data, setData] = useState<AdminOverviewResponse | null>(initialCached);
+  const [loading, setLoading] = useState(!initialCached);
   const [error, setError] = useState<string | null>(null);
 
   // Create workspace modal
@@ -91,14 +92,20 @@ export function AdminPage({
   const [newPassword, setNewPassword] = useState("");
 
   // Webhook form state
-  const [webhookUrl, setWebhookUrl] = useState("");
-  const [webhookEnabled, setWebhookEnabled] = useState(false);
-  const [onFailure, setOnFailure] = useState(true);
-  const [onPolicyBlock, setOnPolicyBlock] = useState(true);
-  const [onHitl, setOnHitl] = useState(true);
+  const [webhookUrl, setWebhookUrl] = useState(initialCached?.webhook.webhookUrl ?? "");
+  const [webhookEnabled, setWebhookEnabled] = useState(initialCached?.webhook.enabled ?? false);
+  const [onFailure, setOnFailure] = useState(initialCached?.webhook.onFailure ?? true);
+  const [onPolicyBlock, setOnPolicyBlock] = useState(initialCached?.webhook.onPolicyBlock ?? true);
+  const [onHitl, setOnHitl] = useState(initialCached?.webhook.onHitl ?? true);
 
   const load = () => {
-    setLoading(true);
+    const cached = getCachedApi<AdminOverviewResponse>("/admin/overview", workspaceId);
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     apiRequest<AdminOverviewResponse>("/admin/overview")
       .then((res) => {
@@ -109,7 +116,9 @@ export function AdminPage({
         setOnPolicyBlock(res.webhook.onPolicyBlock);
         setOnHitl(res.webhook.onHitl);
       })
-      .catch((e) => setError(e.message))
+      .catch((e) => {
+        if (!getCachedApi("/admin/overview", workspaceId)) setError(e.message);
+      })
       .finally(() => setLoading(false));
   };
 

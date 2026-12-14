@@ -64,8 +64,31 @@ export function getApiSession(): OperatorSession {
 }
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+const CACHE_TTL_MS = 2 * 60 * 1000;
+const responseCache = new Map<string, { data: unknown; storedAt: number }>();
+const inFlightGets = new Map<string, Promise<unknown>>();
+let cachedHealth: { data: { status: string; runtimeMode: string }; at: number } | null = null;
 
-export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+function cacheKey(path: string, workspaceId = currentSession.workspaceId): string {
+  return `${workspaceId}::${path}`;
+}
+
+export function getCachedApi<T>(path: string, workspaceId = currentSession.workspaceId): T | null {
+  const entry = responseCache.get(cacheKey(path, workspaceId));
+  if (!entry) return null;
+  if (Date.now() - entry.storedAt > CACHE_TTL_MS) {
+    responseCache.delete(cacheKey(path, workspaceId));
+    return null;
+  }
+  return entry.data as T;
+}
+
+export function invalidateApiCache(): void {
+  responseCache.clear();
+  cachedHealth = null;
+}
+
+async function rawFetchJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers ?? {});
   if (!headers.has("Content-Type") && init.body) {
     headers.set("Content-Type", "application/json");
@@ -87,12 +110,62 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith("/auth/")) {
+      invalidateApiCache();
       setStoredToken(null);
       onUnauthorizedHandler?.();
     }
     throw new Error(data?.message ?? `Request failed (${res.status})`);
   }
   return data as T;
+}
+
+export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const method = (init.method ?? "GET").toUpperCase();
+  if (method !== "GET") {
+    const res = await rawFetchJson<T>(path, init);
+    invalidateApiCache();
+    return res;
+  }
+
+  const key = cacheKey(path);
+  const existingFlight = inFlightGets.get(key);
+  if (existingFlight) {
+    return existingFlight as Promise<T>;
+  }
+
+  const reqPromise = rawFetchJson<T>(path, init)
+    .then((data) => {
+      responseCache.set(key, { data, storedAt: Date.now() });
+      return data;
+    })
+    .finally(() => {
+      inFlightGets.delete(key);
+    });
+  inFlightGets.set(key, reqPromise);
+  return reqPromise;
+}
+
+export function prefetchControlTower(isAdmin: boolean): void {
+  const routes = [
+    "/overview",
+    "/agents",
+    "/workflows",
+    "/observability?",
+    "/governance",
+    "/approvals?status=all",
+    "/analytics",
+    "/evals",
+    "/settings",
+  ];
+  if (isAdmin) routes.push("/admin/overview");
+  // Stagger slightly so active route gets bandwidth first
+  window.setTimeout(() => {
+    for (const r of routes) {
+      if (!getCachedApi(r)) {
+        void apiRequest(r).catch(() => {});
+      }
+    }
+  }, 150);
 }
 
 export const authApi = {
@@ -139,14 +212,20 @@ export const authApi = {
     try {
       await apiRequest<{ ok: boolean }>("/auth/logout", { method: "POST" });
     } finally {
+      invalidateApiCache();
       setStoredToken(null);
     }
   },
 };
 
 export async function apiHealth(): Promise<{ status: string; runtimeMode: string }> {
+  if (cachedHealth && Date.now() - cachedHealth.at < 15_000) {
+    return cachedHealth.data;
+  }
   const res = await fetch(`${API_BASE}/api/health`);
-  return res.json();
+  const data = (await res.json()) as { status: string; runtimeMode: string };
+  cachedHealth = { data, at: Date.now() };
+  return data;
 }
 
 export async function publicGuardrailScan(prompt: string): Promise<{
@@ -238,4 +317,5 @@ export async function apiStreamPost(
       }
     }
   }
+  invalidateApiCache();
 }

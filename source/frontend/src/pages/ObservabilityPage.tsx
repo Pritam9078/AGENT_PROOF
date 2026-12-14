@@ -20,7 +20,7 @@ import {
   StatusBadge,
 } from "@/components/ap/Kit";
 import { DataTable, type Column } from "@/components/ap/DataTable";
-import { apiRequest } from "@/services/api";
+import { apiRequest, getCachedApi } from "@/services/api";
 
 interface TraceItem {
   id: string;
@@ -62,20 +62,29 @@ interface ObservabilityResponse {
 }
 
 export function ObservabilityPage({ workspaceId }: { workspaceId: string }) {
-  const [data, setData] = useState<ObservabilityResponse | null>(null);
-  const [selectedTrace, setSelectedTrace] = useState<TraceItem | null>(null);
+  const initialCached = getCachedApi<ObservabilityResponse>("/observability?", workspaceId);
+  const [data, setData] = useState<ObservabilityResponse | null>(initialCached);
+  const [selectedTrace, setSelectedTrace] = useState<TraceItem | null>(initialCached?.traces?.[0] ?? null);
   const [level, setLevel] = useState("all");
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialCached);
   const [error, setError] = useState<string | null>(null);
 
   const load = () => {
-    setLoading(true);
-    setError(null);
     const params = new URLSearchParams();
     if (level !== "all") params.set("level", level);
     if (search) params.set("search", search);
-    apiRequest<ObservabilityResponse>(`/observability?${params.toString()}`)
+    const reqPath = `/observability?${params.toString()}`;
+    const cached = getCachedApi<ObservabilityResponse>(reqPath, workspaceId);
+    if (cached) {
+      setData(cached);
+      setSelectedTrace((prev) => (prev ? (cached.traces.find((t) => t.trace_id === prev.trace_id) ?? cached.traces[0] ?? null) : (cached.traces[0] ?? null)));
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    setError(null);
+    apiRequest<ObservabilityResponse>(reqPath)
       .then((res) => {
         setData(res);
         setSelectedTrace((prev) => {
@@ -86,7 +95,9 @@ export function ObservabilityPage({ workspaceId }: { workspaceId: string }) {
           return res.traces[0] ?? null;
         });
       })
-      .catch((e) => setError(e.message))
+      .catch((e) => {
+        if (!getCachedApi(reqPath, workspaceId)) setError(e.message);
+      })
       .finally(() => setLoading(false));
   };
 

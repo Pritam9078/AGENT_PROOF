@@ -11,7 +11,7 @@ import {
 } from "@/components/ap/Kit";
 import { DataTable, type Column } from "@/components/ap/DataTable";
 import { Modal } from "@/components/ui/Modal";
-import { apiRequest, authApi } from "@/services/api";
+import { apiRequest, authApi, getCachedApi } from "@/services/api";
 import type { RoleName } from "@/types";
 
 interface SettingsResponse {
@@ -44,19 +44,22 @@ export function SettingsPage({
   workspaceId: string;
   onSettingsUpdated: () => void;
 }) {
-  const [data, setData] = useState<SettingsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialCached = getCachedApi<SettingsResponse>("/settings", workspaceId);
+  const [data, setData] = useState<SettingsResponse | null>(initialCached);
+  const [loading, setLoading] = useState(!initialCached);
   const [error, setError] = useState<string | null>(null);
 
-  const [wsName, setWsName] = useState("");
-  const [envName, setEnvName] = useState("production");
-  const [providerMode, setProviderMode] = useState<"simulator" | "groq" | "openai_compat">("simulator");
-  const [defaultModel, setDefaultModel] = useState("openai/gpt-oss-20b");
-  const [apiEndpoint, setApiEndpoint] = useState("https://api.openai.com/v1");
-  const [retentionDays, setRetentionDays] = useState("90");
-  const [notifyFailure, setNotifyFailure] = useState(true);
-  const [notifyPolicy, setNotifyPolicy] = useState(true);
-  const [notifyApproval, setNotifyApproval] = useState(true);
+  const [wsName, setWsName] = useState(initialCached?.workspace.name ?? "");
+  const [envName, setEnvName] = useState(initialCached?.workspace.environment ?? "production");
+  const [providerMode, setProviderMode] = useState<"simulator" | "groq" | "openai_compat">(
+    initialCached?.settings?.providerMode ?? "simulator",
+  );
+  const [defaultModel, setDefaultModel] = useState(initialCached?.settings?.defaultModel ?? "openai/gpt-oss-20b");
+  const [apiEndpoint, setApiEndpoint] = useState(initialCached?.settings?.apiEndpoint ?? "https://api.openai.com/v1");
+  const [retentionDays, setRetentionDays] = useState(String(initialCached?.settings?.retentionDays ?? 90));
+  const [notifyFailure, setNotifyFailure] = useState(initialCached?.settings?.notifyOnFailure ?? true);
+  const [notifyPolicy, setNotifyPolicy] = useState(initialCached?.settings?.notifyOnPolicyHit ?? true);
+  const [notifyApproval, setNotifyApproval] = useState(initialCached?.settings?.notifyOnApproval ?? true);
 
   const [inviteOpen, setInviteOpen] = useState(false);
   const [invName, setInvName] = useState("");
@@ -68,7 +71,13 @@ export function SettingsPage({
   const [updatingPass, setUpdatingPass] = useState(false);
 
   const load = () => {
-    setLoading(true);
+    const cached = getCachedApi<SettingsResponse>("/settings", workspaceId);
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     apiRequest<SettingsResponse>("/settings")
       .then((res) => {

@@ -5,9 +5,51 @@ import { newId } from "../core/ids.js";
 import { nowIso } from "../core/time.js";
 import { conflict, unauthorized } from "../core/errors.js";
 import { ROLE_CAPABILITIES, type RoleName } from "../governance/capabilities.js";
+import { env } from "../config/env.js";
 import { appendAuditEvent } from "./governanceService.js";
 
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const AUTH_CACHE_TTL_MS = 30 * 1000;
+
+interface CachedSession {
+  sessionId: string;
+  userId: string;
+  name: string;
+  email: string;
+  role: RoleName;
+  workspaceId: string;
+  capabilities: string[];
+  sessionExpiresAtMs: number;
+  cachedUntilMs: number;
+}
+
+const sessionCache = new Map<string, CachedSession>();
+const membershipCache = new Map<string, { value: { id: string; role: RoleName }; cachedUntilMs: number }>();
+
+export function invalidateAuthCaches(opts?: { tokenHash?: string; userId?: string; email?: string }): void {
+  if (!opts) {
+    sessionCache.clear();
+    membershipCache.clear();
+    return;
+  }
+  if (opts.tokenHash) {
+    sessionCache.delete(opts.tokenHash);
+  }
+  if (opts.userId) {
+    for (const [k, v] of sessionCache.entries()) {
+      if (v.userId === opts.userId) sessionCache.delete(k);
+    }
+  }
+  if (opts.email) {
+    const norm = opts.email.trim().toLowerCase();
+    for (const [k, v] of sessionCache.entries()) {
+      if (v.email.toLowerCase() === norm) sessionCache.delete(k);
+    }
+    for (const k of membershipCache.keys()) {
+      if (k.startsWith(`${norm}::`)) membershipCache.delete(k);
+    }
+  }
+}
 
 export async function loginWithPassword(input: { email: string; password: string; workspaceId?: string }) {
   const db = getDb();
@@ -114,8 +156,24 @@ export async function registerOperator(input: {
 }
 
 export async function resolveSessionToken(rawToken: string) {
-  const db = getDb();
   const tokenHash = sha256(rawToken);
+  const now = Date.now();
+  if (env.NODE_ENV !== "test") {
+    const cached = sessionCache.get(tokenHash);
+    if (cached && cached.cachedUntilMs > now && cached.sessionExpiresAtMs > now) {
+      return {
+        sessionId: cached.sessionId,
+        userId: cached.userId,
+        name: cached.name,
+        email: cached.email,
+        role: cached.role,
+        workspaceId: cached.workspaceId,
+        capabilities: cached.capabilities,
+      };
+    }
+  }
+
+  const db = getDb();
   const row = await db.get(
     `SELECT s.id AS session_id, s.expires_at, s.workspace_id, u.id AS user_id, u.name, u.email, u.role, u.status
      FROM auth_sessions s
@@ -123,12 +181,17 @@ export async function resolveSessionToken(rawToken: string) {
      WHERE s.token_hash = ?`,
     [tokenHash],
   );
-  if (!row || row.status !== "active") return null;
-  if (new Date(row.expires_at).getTime() < Date.now()) {
+  if (!row || row.status !== "active") {
+    sessionCache.delete(tokenHash);
+    return null;
+  }
+  const sessionExpiresAtMs = new Date(row.expires_at).getTime();
+  if (sessionExpiresAtMs < now) {
+    sessionCache.delete(tokenHash);
     await db.run(`DELETE FROM auth_sessions WHERE id = ?`, [row.session_id]);
     return null;
   }
-  return {
+  const resolved = {
     sessionId: row.session_id,
     userId: row.user_id,
     name: row.name,
@@ -137,16 +200,40 @@ export async function resolveSessionToken(rawToken: string) {
     workspaceId: row.workspace_id,
     capabilities: ROLE_CAPABILITIES[row.role as RoleName] ?? [],
   };
+  if (env.NODE_ENV !== "test") {
+    if (sessionCache.size > 500) sessionCache.clear();
+    sessionCache.set(tokenHash, {
+      ...resolved,
+      sessionExpiresAtMs,
+      cachedUntilMs: now + AUTH_CACHE_TTL_MS,
+    });
+  }
+  return resolved;
 }
 
 export async function resolveWorkspaceMembership(email: string, workspaceId: string) {
+  const normEmail = email.trim().toLowerCase();
+  const cacheKey = `${normEmail}::${workspaceId}`;
+  const now = Date.now();
+  if (env.NODE_ENV !== "test") {
+    const cached = membershipCache.get(cacheKey);
+    if (cached && cached.cachedUntilMs > now) {
+      return cached.value;
+    }
+  }
+
   const db = getDb();
   const row = await db.get(
     `SELECT id, role, status FROM workspace_users WHERE workspace_id = ? AND email = ? AND status = 'active'`,
-    [workspaceId, email.trim().toLowerCase()],
+    [workspaceId, normEmail],
   );
   if (!row) return null;
-  return { id: String(row.id), role: row.role as RoleName };
+  const value = { id: String(row.id), role: row.role as RoleName };
+  if (env.NODE_ENV !== "test") {
+    if (membershipCache.size > 500) membershipCache.clear();
+    membershipCache.set(cacheKey, { value, cachedUntilMs: now + AUTH_CACHE_TTL_MS });
+  }
+  return value;
 }
 
 export async function changeOwnPassword(input: {
@@ -185,8 +272,10 @@ export async function changeOwnPassword(input: {
 
 export async function logoutSession(rawToken: string) {
   const db = getDb();
+  const tokenHash = sha256(rawToken);
   const resolved = await resolveSessionToken(rawToken);
-  await db.run(`DELETE FROM auth_sessions WHERE token_hash = ?`, [sha256(rawToken)]);
+  invalidateAuthCaches({ tokenHash });
+  await db.run(`DELETE FROM auth_sessions WHERE token_hash = ?`, [tokenHash]);
   if (resolved) {
     await appendAuditEvent({
       workspaceId: resolved.workspaceId,

@@ -22,7 +22,7 @@ import {
   StatusBadge,
 } from "@/components/ap/Kit";
 import { DataTable, type Column } from "@/components/ap/DataTable";
-import { apiRequest } from "@/services/api";
+import { apiRequest, getCachedApi } from "@/services/api";
 import type { AgentItem } from "@/types";
 import type { NavKey } from "@/layouts/ControlTowerLayout";
 
@@ -65,16 +65,25 @@ export function OverviewPage({
   workspaceId: string;
   onNavigate: (k: NavKey) => void;
 }) {
-  const [data, setData] = useState<OverviewResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialCached = getCachedApi<OverviewResponse>("/overview", workspaceId);
+  const [data, setData] = useState<OverviewResponse | null>(initialCached);
+  const [loading, setLoading] = useState(!initialCached);
   const [error, setError] = useState<string | null>(null);
 
   const load = () => {
-    setLoading(true);
+    const cached = getCachedApi<OverviewResponse>("/overview", workspaceId);
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     apiRequest<OverviewResponse>("/overview")
       .then(setData)
-      .catch((e) => setError(e.message))
+      .catch((e) => {
+        if (!getCachedApi("/overview", workspaceId)) setError(e.message);
+      })
       .finally(() => setLoading(false));
   };
 

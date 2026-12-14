@@ -112,15 +112,20 @@ export async function recordSpan(params: {
   );
 }
 
-export async function listTraces(workspaceId: string, limit = 40) {
+export async function listTraces(workspaceId: string, limit = 25) {
   const db = getDb();
-  const [traces, allSpans] = await Promise.all([
-    db.all(
-      `SELECT * FROM telemetry_traces WHERE workspace_id = ? ORDER BY started_at DESC LIMIT ?`,
-      [workspaceId, limit],
-    ),
-    db.all(`SELECT * FROM telemetry_spans WHERE workspace_id = ? ORDER BY started_at ASC`, [workspaceId]),
-  ]);
+  const traces = await db.all(
+    `SELECT * FROM telemetry_traces WHERE workspace_id = ? ORDER BY started_at DESC LIMIT ?`,
+    [workspaceId, limit],
+  );
+  if (traces.length === 0) return [];
+
+  const traceIds = traces.map((t) => String(t.trace_id));
+  const placeholders = traceIds.map(() => "?").join(", ");
+  const allSpans = await db.all(
+    `SELECT * FROM telemetry_spans WHERE trace_id IN (${placeholders}) ORDER BY started_at ASC`,
+    traceIds,
+  );
 
   const spansByTrace = new Map<string, any[]>();
   for (const s of allSpans) {

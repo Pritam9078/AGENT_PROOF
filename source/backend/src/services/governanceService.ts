@@ -79,6 +79,23 @@ export async function appendAuditEvent(params: {
   });
 }
 
+const pqcSummaryCache = new Map<string, ReturnType<typeof generateWorkspacePqcAttestation> extends Promise<infer T> ? T : never>();
+
+async function getCachedPqcAttestation(params: {
+  workspaceId: string;
+  sha256HeadHash: string;
+  checkedCount: number;
+  chainValid: boolean;
+}) {
+  const key = `${params.workspaceId}:${params.checkedCount}:${params.sha256HeadHash}:${params.chainValid}`;
+  const hit = pqcSummaryCache.get(key);
+  if (hit) return hit;
+  const fresh = await generateWorkspacePqcAttestation(params);
+  if (pqcSummaryCache.size > 100) pqcSummaryCache.clear();
+  pqcSummaryCache.set(key, fresh);
+  return fresh;
+}
+
 export async function verifyAuditChain(workspaceId: string, opts: { includeFullPqc?: boolean } = {}) {
   const db = getDb();
   const rows = await db.all(`SELECT * FROM audit_logs WHERE workspace_id = ? ORDER BY seq ASC`, [workspaceId]);
@@ -157,7 +174,7 @@ export async function verifyAuditChain(workspaceId: string, opts: { includeFullP
     expectedPrev = row.event_hash;
   }
 
-  const pqc = await generateWorkspacePqcAttestation({
+  const pqc = await getCachedPqcAttestation({
     workspaceId,
     sha256HeadHash: expectedPrev,
     checkedCount: rows.length,

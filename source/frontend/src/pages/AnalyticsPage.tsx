@@ -22,7 +22,7 @@ import {
   StatusBadge,
 } from "@/components/ap/Kit";
 import { DataTable, type Column } from "@/components/ap/DataTable";
-import { apiRequest } from "@/services/api";
+import { apiRequest, getCachedApi } from "@/services/api";
 
 interface AnalyticsResponse {
   summary: {
@@ -61,16 +61,25 @@ interface AnalyticsResponse {
 const MODEL_COLORS = ["#0F1115", "#8DA6F4", "#A99AF6", "#5FA884", "#D9A404"];
 
 export function AnalyticsPage({ workspaceId }: { workspaceId: string }) {
-  const [data, setData] = useState<AnalyticsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialCached = getCachedApi<AnalyticsResponse>("/analytics", workspaceId);
+  const [data, setData] = useState<AnalyticsResponse | null>(initialCached);
+  const [loading, setLoading] = useState(!initialCached);
   const [error, setError] = useState<string | null>(null);
 
   const load = () => {
-    setLoading(true);
+    const cached = getCachedApi<AnalyticsResponse>("/analytics", workspaceId);
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     apiRequest<AnalyticsResponse>("/analytics")
       .then(setData)
-      .catch((e) => setError(e.message))
+      .catch((e) => {
+        if (!getCachedApi("/analytics", workspaceId)) setError(e.message);
+      })
       .finally(() => setLoading(false));
   };
 

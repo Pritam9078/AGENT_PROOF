@@ -47,26 +47,24 @@ export async function createWorkflow(
   return (await listWorkflows(workspaceId)).find((w) => w.id === id)!;
 }
 
-export async function listWorkflowRuns(workspaceId: string, limit = 30) {
+export async function listWorkflowRuns(workspaceId: string, limit = 18) {
   const db = getDb();
-  const [runs, allSteps, allMessages] = await Promise.all([
+  const runs = await db.all(
+    `SELECT * FROM workflow_runs WHERE workspace_id = ? ORDER BY started_at DESC LIMIT ?`,
+    [workspaceId, limit],
+  );
+  if (runs.length === 0) return [];
+
+  const runIds = runs.map((r) => String(r.id));
+  const placeholders = runIds.map(() => "?").join(", ");
+  const [allSteps, allMessages] = await Promise.all([
     db.all(
-      `SELECT * FROM workflow_runs WHERE workspace_id = ? ORDER BY started_at DESC LIMIT ?`,
-      [workspaceId, limit],
+      `SELECT * FROM workflow_steps WHERE run_id IN (${placeholders}) ORDER BY execution_group ASC, step_order ASC`,
+      runIds,
     ),
     db.all(
-      `SELECT ws.* FROM workflow_steps ws
-       JOIN workflow_runs wr ON wr.id = ws.run_id
-       WHERE wr.workspace_id = ?
-       ORDER BY ws.execution_group ASC, ws.step_order ASC`,
-      [workspaceId],
-    ),
-    db.all(
-      `SELECT am.* FROM agent_messages am
-       JOIN workflow_runs wr ON wr.id = am.run_id
-       WHERE wr.workspace_id = ?
-       ORDER BY am.created_at ASC`,
-      [workspaceId],
+      `SELECT * FROM agent_messages WHERE run_id IN (${placeholders}) ORDER BY created_at ASC`,
+      runIds,
     ),
   ]);
 

@@ -5,6 +5,7 @@ import { nowIso } from "../core/time.js";
 import { badRequest, conflict, notFound } from "../core/errors.js";
 import { env, effectiveProviderMode } from "../config/env.js";
 import { appendAuditEvent, verifyAuditChain } from "./governanceService.js";
+import { invalidateAuthCaches } from "./authService.js";
 import { getWebhookConfig } from "./webhookService.js";
 
 export async function getAdminOverview(workspaceId: string) {
@@ -45,6 +46,7 @@ export async function revokeAuthSession(workspaceId: string, sessionId: string, 
   const existing = await db.get(`SELECT * FROM auth_sessions WHERE id = ?`, [sessionId]);
   if (!existing) throw notFound("Session");
   await db.run(`DELETE FROM auth_sessions WHERE id = ?`, [sessionId]);
+  invalidateAuthCaches({ tokenHash: String(existing.token_hash ?? ""), userId: String(existing.user_id ?? "") });
 
   await appendAuditEvent({
     workspaceId,
@@ -81,6 +83,7 @@ export async function setWorkspaceUserStatus(
   if (status === "suspended") {
     await db.run(`DELETE FROM auth_sessions WHERE user_id = ?`, [userId]);
   }
+  invalidateAuthCaches({ userId, email: String(existing.email ?? "") });
 
   await appendAuditEvent({
     workspaceId,

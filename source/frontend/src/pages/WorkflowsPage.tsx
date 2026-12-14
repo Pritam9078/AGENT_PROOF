@@ -11,7 +11,7 @@ import {
   StatusBadge,
 } from "@/components/ap/Kit";
 import { Modal } from "@/components/ui/Modal";
-import { apiRequest, apiStreamPost } from "@/services/api";
+import { apiRequest, apiStreamPost, getCachedApi } from "@/services/api";
 import type { AgentItem, WorkflowDef, WorkflowNodeDef, WorkflowRun } from "@/types";
 
 export function WorkflowsPage({
@@ -21,11 +21,13 @@ export function WorkflowsPage({
   workspaceId: string;
   onWorkflowChanged?: () => void;
 }) {
-  const [workflows, setWorkflows] = useState<WorkflowDef[]>([]);
-  const [runs, setRuns] = useState<WorkflowRun[]>([]);
-  const [agents, setAgents] = useState<AgentItem[]>([]);
-  const [selectedRun, setSelectedRun] = useState<WorkflowRun | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cachedWf = getCachedApi<{ workflows: WorkflowDef[]; runs: WorkflowRun[] }>("/workflows", workspaceId);
+  const cachedAg = getCachedApi<{ items: AgentItem[] }>("/agents", workspaceId);
+  const [workflows, setWorkflows] = useState<WorkflowDef[]>(cachedWf?.workflows ?? []);
+  const [runs, setRuns] = useState<WorkflowRun[]>(cachedWf?.runs ?? []);
+  const [agents, setAgents] = useState<AgentItem[]>(cachedAg?.items ?? []);
+  const [selectedRun, setSelectedRun] = useState<WorkflowRun | null>(cachedWf?.runs?.[0] ?? null);
+  const [loading, setLoading] = useState(!(cachedWf && cachedAg));
   const [error, setError] = useState<string | null>(null);
 
   const [runInput, setRunInput] = useState("Analyze weekly cluster anomalies and validate remediation");
@@ -43,7 +45,17 @@ export function WorkflowsPage({
   ]);
 
   const load = () => {
-    setLoading(true);
+    const cWf = getCachedApi<{ workflows: WorkflowDef[]; runs: WorkflowRun[] }>("/workflows", workspaceId);
+    const cAg = getCachedApi<{ items: AgentItem[] }>("/agents", workspaceId);
+    if (cWf && cAg) {
+      setWorkflows(cWf.workflows);
+      setRuns(cWf.runs);
+      setAgents(cAg.items);
+      setSelectedRun((prev) => (prev ? (cWf.runs.find((r) => r.id === prev.id) ?? cWf.runs[0] ?? null) : (cWf.runs[0] ?? null)));
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     Promise.all([
       apiRequest<{ workflows: WorkflowDef[]; runs: WorkflowRun[] }>("/workflows"),
@@ -58,7 +70,9 @@ export function WorkflowsPage({
           return wfRes.runs.find((r) => r.id === prev.id) ?? wfRes.runs[0] ?? null;
         });
       })
-      .catch((e) => setError(e.message))
+      .catch((e) => {
+        if (!getCachedApi("/workflows", workspaceId)) setError(e.message);
+      })
       .finally(() => setLoading(false));
   };
 

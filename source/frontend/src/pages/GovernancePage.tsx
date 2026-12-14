@@ -13,7 +13,7 @@ import {
 } from "@/components/ap/Kit";
 import { DataTable, type Column } from "@/components/ap/DataTable";
 import { Modal } from "@/components/ui/Modal";
-import { apiDownload, apiRequest } from "@/services/api";
+import { apiDownload, apiRequest, getCachedApi } from "@/services/api";
 import type { PolicyItem, Severity } from "@/types";
 
 interface GovernanceResponse {
@@ -101,8 +101,9 @@ interface GovernanceResponse {
 }
 
 export function GovernancePage({ workspaceId }: { workspaceId: string }) {
-  const [data, setData] = useState<GovernanceResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialCached = getCachedApi<GovernanceResponse>("/governance", workspaceId);
+  const [data, setData] = useState<GovernanceResponse | null>(initialCached);
+  const [loading, setLoading] = useState(!initialCached);
   const [error, setError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [anchoring, setAnchoring] = useState(false);
@@ -117,11 +118,19 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
   const [riskLevel, setRiskLevel] = useState<Severity>("high");
 
   const load = () => {
-    setLoading(true);
+    const cached = getCachedApi<GovernanceResponse>("/governance", workspaceId);
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     apiRequest<GovernanceResponse>("/governance")
       .then(setData)
-      .catch((e) => setError(e.message))
+      .catch((e) => {
+        if (!getCachedApi("/governance", workspaceId)) setError(e.message);
+      })
       .finally(() => setLoading(false));
   };
 

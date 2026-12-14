@@ -14,12 +14,13 @@ import {
 } from "@/components/ap/Kit";
 import { DataTable, type Column } from "@/components/ap/DataTable";
 import { Modal } from "@/components/ui/Modal";
-import { apiRequest } from "@/services/api";
+import { apiRequest, getCachedApi } from "@/services/api";
 import type { AgentItem, Severity } from "@/types";
 
 export function AgentsPage({ workspaceId }: { workspaceId: string }) {
-  const [agents, setAgents] = useState<AgentItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initialCached = getCachedApi<{ items: AgentItem[] }>("/agents", workspaceId);
+  const [agents, setAgents] = useState<AgentItem[]>(initialCached?.items ?? []);
+  const [loading, setLoading] = useState(!initialCached);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -64,11 +65,19 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
   } | null>(null);
 
   const load = () => {
-    setLoading(true);
+    const cached = getCachedApi<{ items: AgentItem[] }>("/agents", workspaceId);
+    if (cached) {
+      setAgents(cached.items);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     apiRequest<{ items: AgentItem[] }>("/agents")
       .then((res) => setAgents(res.items))
-      .catch((e) => setError(e.message))
+      .catch((e) => {
+        if (!getCachedApi("/agents", workspaceId)) setError(e.message);
+      })
       .finally(() => setLoading(false));
   };
 
