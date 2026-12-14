@@ -321,7 +321,7 @@ export function HomePage({
         <section className="grid items-center gap-6 lg:grid-cols-12">
           <div className="lg:col-span-6">
             <div className="inline-flex items-center gap-2 rounded-full border bg-card/80 px-3.5 py-1 text-xs font-medium text-muted-foreground backdrop-blur">
-              <span className="size-2 rounded-full bg-[var(--risk-ok)]" />
+              <span className="size-2 rounded-full bg-[#8DA6F4]" />
               Agent Control Tower · Unified Orchestration, Observability &amp; Governance
             </div>
 

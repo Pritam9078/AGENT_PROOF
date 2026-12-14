@@ -133,9 +133,9 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
     const root = new THREE.Group();
     scene.add(root);
 
-    // 1. Soft translucent pedestal halo disc at the base
+    // 1. Soft translucent pedestal halo disc at the base (pure sky-periwinkle-lavender)
     const baseHalo = new THREE.Mesh(
-      new THREE.CircleGeometry(2.25, 64),
+      new THREE.CircleGeometry(2.2, 64),
       new THREE.MeshBasicMaterial({
         map: createPedestalGlowTexture(),
         transparent: true,
@@ -143,82 +143,75 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
       }),
     );
     baseHalo.rotation.x = -Math.PI / 2;
-    baseHalo.position.y = -1.15;
+    baseHalo.position.y = -1.12;
     root.add(baseHalo);
 
     const baseRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.72, 0.045, 16, 80),
+      new THREE.TorusGeometry(1.68, 0.032, 24, 96),
       new THREE.MeshStandardMaterial({
-        color: 0xb7c6f6,
-        roughness: 0.3,
-        metalness: 0.15,
+        color: 0xc7d5fa,
+        roughness: 0.35,
+        metalness: 0.1,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.6,
       }),
     );
     baseRing.rotation.x = -Math.PI / 2;
-    baseRing.position.y = -1.08;
+    baseRing.position.y = -1.07;
     root.add(baseRing);
 
-    // 2. Central Obsidian Faceted Core (AI Reasoning Kernel)
+    // 2. Central Sculpted Obsidian-Chrome Core + Silky Governance Gyro-Ring
     const coreGroup = new THREE.Group();
     coreGroup.position.y = 0.25;
     root.add(coreGroup);
 
     const obsidianMat = new THREE.MeshPhysicalMaterial({
-      color: 0x181c26,
-      metalness: 0.92,
-      roughness: 0.12,
+      color: 0x1a1e2b,
+      metalness: 0.95,
+      roughness: 0.08,
       clearcoat: 1,
-      clearcoatRoughness: 0.06,
-      envMapIntensity: 1.7,
+      clearcoatRoughness: 0.04,
+      envMapIntensity: 1.8,
     });
-    const innerCore = new THREE.Mesh(new THREE.IcosahedronGeometry(0.92, 0), obsidianMat);
+    const innerCore = new THREE.Mesh(new THREE.SphereGeometry(0.84, 96, 96), obsidianMat);
     coreGroup.add(innerCore);
 
-    // Inner glowing heart edge cage
-    const innerGlowEdges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(0.94, 0)),
-      new THREE.LineBasicMaterial({ color: 0x8da6f4, transparent: true, opacity: 0.55 }),
-    );
-    coreGroup.add(innerGlowEdges);
-
-    // 3. Deterministic Wireframe Governance Cage (outer translucent crystal shell)
+    // Delicate inner frosted-glass geodesic veil
     const cageEdges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.OctahedronGeometry(1.36, 1)),
-      new THREE.LineBasicMaterial({ color: 0x7e96ee, transparent: true, opacity: 0.45 }),
+      new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(1.24, 1)),
+      new THREE.LineBasicMaterial({ color: 0x99aef6, transparent: true, opacity: 0.26 }),
     );
     coreGroup.add(cageEdges);
 
-    // 4. Tilted Gyroscopic Rings + 4 Orbiting Agent Satellites
+    // 3. Calm Twin Orbital Rings + 3 Harmonized Periwinkle / Lavender / Ice-Silver Satellites
     const orbitGroupA = new THREE.Group();
-    orbitGroupA.rotation.set(0.45, 0.2, 0.35);
+    orbitGroupA.rotation.set(0.48, 0.18, 0.32);
     coreGroup.add(orbitGroupA);
 
     const orbitRingA = new THREE.Mesh(
-      new THREE.TorusGeometry(1.72, 0.022, 12, 96),
+      new THREE.TorusGeometry(1.64, 0.018, 16, 112),
       new THREE.MeshStandardMaterial({
-        color: 0x8da6f4,
-        metalness: 0.4,
-        roughness: 0.25,
+        color: 0x9bb3f7,
+        metalness: 0.3,
+        roughness: 0.28,
         transparent: true,
-        opacity: 0.68,
+        opacity: 0.62,
       }),
     );
     orbitGroupA.add(orbitRingA);
 
     const orbitGroupB = new THREE.Group();
-    orbitGroupB.rotation.set(-0.55, -0.3, -0.45);
+    orbitGroupB.rotation.set(-0.52, -0.25, -0.4);
     coreGroup.add(orbitGroupB);
 
     const orbitRingB = new THREE.Mesh(
-      new THREE.TorusGeometry(1.96, 0.018, 12, 96),
+      new THREE.TorusGeometry(1.9, 0.015, 16, 112),
       new THREE.MeshStandardMaterial({
-        color: 0xa99af6,
-        metalness: 0.4,
-        roughness: 0.25,
+        color: 0xb5a6f8,
+        metalness: 0.3,
+        roughness: 0.28,
         transparent: true,
-        opacity: 0.58,
+        opacity: 0.52,
       }),
     );
     orbitGroupB.add(orbitRingB);
@@ -226,37 +219,37 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
     const makeAgentNode = (colorHex: number, radius: number, angle: number, target: THREE.Group) => {
       const mat = new THREE.MeshPhysicalMaterial({
         color: colorHex,
-        metalness: 0.35,
-        roughness: 0.18,
-        clearcoat: 0.9,
+        metalness: 0.22,
+        roughness: 0.14,
+        clearcoat: 1,
+        envMapIntensity: 1.4,
       });
-      const node = new THREE.Mesh(new THREE.SphereGeometry(0.145, 32, 32), mat);
+      const node = new THREE.Mesh(new THREE.SphereGeometry(0.13, 36, 36), mat);
       node.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius, 0);
       target.add(node);
       return node;
     };
 
-    makeAgentNode(0x8da6f4, 1.72, 0, orbitGroupA);
-    makeAgentNode(0x5fa884, 1.72, Math.PI, orbitGroupA);
-    makeAgentNode(0xa99af6, 1.96, Math.PI / 2, orbitGroupB);
-    makeAgentNode(0x6398ea, 1.96, (Math.PI * 3) / 2, orbitGroupB);
+    makeAgentNode(0x8da6f4, 1.64, 0.4, orbitGroupA);
+    makeAgentNode(0xdce6fd, 1.64, Math.PI + 0.4, orbitGroupA);
+    makeAgentNode(0xa99af6, 1.9, Math.PI * 0.72, orbitGroupB);
 
-    // 5. Floating Top Hexagonal Cryptographic Attestation Seal
+    // 4. Smooth Circular Floating Cryptographic Crest Disc
     const emblemTex = createShieldEmblemTexture();
     const badgeMat = new THREE.MeshPhysicalMaterial({
       map: emblemTex,
-      metalness: 0.22,
+      metalness: 0.16,
       roughness: 0.2,
       clearcoat: 1,
     });
-    const edgeMat = new THREE.MeshStandardMaterial({ color: 0xdce4fc, metalness: 0.5, roughness: 0.25 });
-    const floatingSeal = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 6), [
+    const edgeMat = new THREE.MeshStandardMaterial({ color: 0xe3ebfe, metalness: 0.4, roughness: 0.22 });
+    const floatingSeal = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.075, 64), [
       edgeMat,
       badgeMat,
       badgeMat,
     ]);
     floatingSeal.rotation.x = Math.PI / 2;
-    floatingSeal.position.set(0.95, 1.85, 0.35);
+    floatingSeal.position.set(1.0, 1.72, 0.35);
     root.add(floatingSeal);
 
     let targetMouseX = 0;
@@ -264,8 +257,8 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
     const onPointerMove = (e: PointerEvent) => {
       const rect = host.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      targetMouseX = ((e.clientX - rect.left) / rect.width - 0.5) * 0.5;
-      targetMouseY = ((e.clientY - rect.top) / rect.height - 0.5) * 0.35;
+      targetMouseX = ((e.clientX - rect.left) / rect.width - 0.5) * 0.42;
+      targetMouseY = ((e.clientY - rect.top) / rect.height - 0.5) * 0.28;
     };
     host.addEventListener("pointermove", onPointerMove);
 
@@ -286,20 +279,18 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
       raf = requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
 
-      // Gentle hover + multi-axis counter rotation
-      coreGroup.position.y = 0.25 + Math.sin(t * 1.4) * 0.1;
-      innerCore.rotation.y = t * 0.35;
-      innerCore.rotation.x = Math.sin(t * 0.5) * 0.2;
-      innerGlowEdges.rotation.copy(innerCore.rotation);
+      // Gentle, serene float + subtle rotation
+      coreGroup.position.y = 0.25 + Math.sin(t * 1.1) * 0.08;
+      innerCore.rotation.y = t * 0.22;
 
-      cageEdges.rotation.y = -t * 0.22;
-      cageEdges.rotation.z = t * 0.14;
+      cageEdges.rotation.y = -t * 0.14;
+      cageEdges.rotation.z = t * 0.09;
 
-      orbitGroupA.rotation.z = 0.35 + t * 0.55;
-      orbitGroupB.rotation.z = -0.45 - t * 0.42;
+      orbitGroupA.rotation.z = 0.32 + t * 0.34;
+      orbitGroupB.rotation.z = -0.4 - t * 0.26;
 
-      floatingSeal.position.y = 1.85 + Math.sin(t * 1.7 + 1) * 0.12;
-      floatingSeal.rotation.y = t * 0.7;
+      floatingSeal.position.y = 1.72 + Math.sin(t * 1.35 + 1) * 0.09;
+      floatingSeal.rotation.y = Math.sin(t * 0.55) * 0.35;
 
       // Smooth pointer parallax
       root.rotation.y += (targetMouseX - root.rotation.y) * 0.05;
