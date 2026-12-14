@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Toaster, toast } from "sonner";
 import { ControlTowerLayout, type NavKey } from "@/layouts/ControlTowerLayout";
 import { HomePage } from "@/pages/HomePage";
@@ -26,11 +26,50 @@ import {
 } from "@/services/api";
 import type { ApprovalItem, Workspace } from "@/types";
 
+type ViewMode = "home" | "login" | "tower";
+
+const VALID_NAV_KEYS: NavKey[] = [
+  "overview",
+  "agents",
+  "workflows",
+  "observability",
+  "governance",
+  "approvals",
+  "analytics",
+  "evals",
+  "admin",
+  "settings",
+];
+
+function parseRoute(pathname: string): { viewMode: ViewMode; nav: NavKey } {
+  const seg = pathname.replace(/^\/+|\/+$/g, "").toLowerCase();
+  if (!seg || seg === "home") return { viewMode: "home", nav: "overview" };
+  if (seg === "login") return { viewMode: "login", nav: "overview" };
+  if (VALID_NAV_KEYS.includes(seg as NavKey)) {
+    return { viewMode: "tower", nav: seg as NavKey };
+  }
+  return { viewMode: "home", nav: "overview" };
+}
+
+function routeToPath(viewMode: ViewMode, nav: NavKey): string {
+  if (viewMode === "home") return "/";
+  if (viewMode === "login") return "/login";
+  return `/${nav}`;
+}
+
 export function App() {
+  const initialRoute = parseRoute(window.location.pathname);
+  const initialPath = routeToPath(initialRoute.viewMode, initialRoute.nav);
+
   const [authUser, setAuthUser] = useState<AuthenticatedUser | null>(null);
+  const authUserRef = useRef<AuthenticatedUser | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
-  const [viewMode, setViewMode] = useState<"home" | "login" | "tower">("home");
-  const [nav, setNav] = useState<NavKey>("overview");
+  const [viewMode, setViewMode] = useState<ViewMode>(initialRoute.viewMode);
+  const [nav, setNav] = useState<NavKey>(initialRoute.nav);
+  const [historyStack, setHistoryStack] = useState<string[]>([initialPath]);
+  const [historyIdx, setHistoryIdx] = useState(0);
+  const historyIdxRef = useRef(0);
+
   const [workspaces, setWorkspaces] = useState<Workspace[]>([
     { id: "ws_core_ops", name: "Core AI Operations", slug: "core-ai-ops", environment: "production" },
   ]);
@@ -39,20 +78,86 @@ export function App() {
   const [runtimeMode, setRuntimeMode] = useState("simulator");
 
   useEffect(() => {
+    authUserRef.current = authUser;
+  }, [authUser]);
+
+  const navigateTo = useCallback((nextMode: ViewMode, nextNav: NavKey = "overview", replace = false) => {
+    const nextPath = routeToPath(nextMode, nextNav);
+    const curPath = window.location.pathname || "/";
+    setViewMode(nextMode);
+    setNav(nextNav);
+
+    if (replace) {
+      window.history.replaceState({ histIdx: historyIdxRef.current, path: nextPath }, "", nextPath);
+      setHistoryStack((prev) => {
+        const copy = [...prev];
+        copy[historyIdxRef.current] = nextPath;
+        return copy;
+      });
+      return;
+    }
+
+    if (curPath === nextPath) return;
+
+    const nextIdx = historyIdxRef.current + 1;
+    historyIdxRef.current = nextIdx;
+    setHistoryIdx(nextIdx);
+    setHistoryStack((prev) => [...prev.slice(0, nextIdx), nextPath]);
+    window.history.pushState({ histIdx: nextIdx, path: nextPath }, "", nextPath);
+  }, []);
+
+  useEffect(() => {
+    // Seed initial history state cleanly
+    window.history.replaceState({ histIdx: 0, path: initialPath }, "", initialPath);
+
     setOnUnauthorized(() => {
       setAuthUser(null);
-      setViewMode("login");
+      navigateTo("login", "overview", true);
     });
+
+    const onPopState = (e: PopStateEvent) => {
+      const parsed = parseRoute(window.location.pathname);
+      const user = authUserRef.current;
+
+      let targetMode = parsed.viewMode;
+      let targetNav = parsed.nav;
+
+      if (!user && targetMode === "tower") {
+        targetMode = "login";
+      } else if (user && targetMode === "login") {
+        targetMode = "tower";
+        targetNav = "overview";
+      } else if (targetNav === "admin" && user?.role !== "admin") {
+        targetNav = "overview";
+      }
+
+      if (typeof e.state?.histIdx === "number") {
+        historyIdxRef.current = e.state.histIdx;
+        setHistoryIdx(e.state.histIdx);
+      }
+
+      setViewMode(targetMode);
+      setNav(targetNav);
+    };
+
+    window.addEventListener("popstate", onPopState);
 
     const token = getStoredToken();
     if (!token) {
+      if (initialRoute.viewMode === "tower") {
+        navigateTo("login", "overview", true);
+      }
       setAuthChecking(false);
-      return;
+      return () => {
+        window.removeEventListener("popstate", onPopState);
+        setOnUnauthorized(null);
+      };
     }
 
     authApi
       .me()
       .then((res) => {
+        authUserRef.current = res.user;
         setAuthUser(res.user);
         setWorkspaceId(res.user.workspaceId);
         setApiSession({
@@ -60,15 +165,31 @@ export function App() {
           userName: res.user.name,
           userRole: res.user.role,
         });
-        setViewMode("tower");
+        if (initialRoute.viewMode === "tower") {
+          const safeNav =
+            initialRoute.nav === "admin" && res.user.role !== "admin" ? "overview" : initialRoute.nav;
+          navigateTo("tower", safeNav, true);
+        } else if (initialRoute.viewMode === "login") {
+          navigateTo("tower", "overview", true);
+        } else {
+          // Opened at `/` while signed in -> push `/overview` so Back returns smoothly to `/`!
+          navigateTo("tower", "overview", false);
+        }
       })
       .catch(() => {
         setStoredToken(null);
         setAuthUser(null);
+        if (initialRoute.viewMode === "tower") {
+          navigateTo("login", "overview", true);
+        }
       })
       .finally(() => setAuthChecking(false));
 
-    return () => setOnUnauthorized(null);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      setOnUnauthorized(null);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const refreshWorkspaces = useCallback(() => {
@@ -98,10 +219,10 @@ export function App() {
   }, [authUser, workspaceId, refreshWorkspaces, refreshBadges]);
 
   const handleAuthenticated = (auth: AuthResponse) => {
+    authUserRef.current = auth.user;
     setAuthUser(auth.user);
     setWorkspaceId(auth.user.workspaceId);
-    setNav("overview");
-    setViewMode("tower");
+    navigateTo("tower", "overview");
   };
 
   const handleWorkspaceChange = (wsId: string) => {
@@ -112,10 +233,20 @@ export function App() {
   };
 
   const handleLogout = async () => {
-    setViewMode("home");
+    authUserRef.current = null;
     setAuthUser(null);
+    navigateTo("home", "overview");
     await authApi.logout();
     toast.success("Signed out cleanly.");
+  };
+
+  const canGoBack = historyIdx > 0;
+  const canGoForward = historyIdx < historyStack.length - 1;
+  const handleBack = () => {
+    if (canGoBack) window.history.back();
+  };
+  const handleForward = () => {
+    if (canGoForward) window.history.forward();
   };
 
   if (authChecking) {
@@ -132,18 +263,27 @@ export function App() {
         <Toaster position="bottom-right" richColors />
         <HomePage
           isAuthenticated={Boolean(authUser)}
-          onEnterLogin={() => setViewMode("login")}
-          onEnterControlTower={() => setViewMode(authUser ? "tower" : "login")}
+          canGoBack={canGoBack}
+          canGoForward={canGoForward}
+          onBack={handleBack}
+          onForward={handleForward}
+          onEnterLogin={() => navigateTo("login")}
+          onEnterControlTower={() => navigateTo(authUser ? "tower" : "login", "overview")}
         />
       </>
     );
   }
 
-  if (!authUser) {
+  if (!authUser || viewMode === "login") {
     return (
       <>
         <Toaster position="bottom-right" richColors />
-        <LoginPage onAuthenticated={handleAuthenticated} onBackHome={() => setViewMode("home")} />
+        <LoginPage
+          onAuthenticated={handleAuthenticated}
+          onBackHome={() => navigateTo("home")}
+          canGoForward={canGoForward}
+          onForward={handleForward}
+        />
       </>
     );
   }
@@ -154,19 +294,31 @@ export function App() {
       <ControlTowerLayout
         active={nav}
         onNavigate={(k) => {
-          setNav(k);
+          navigateTo("tower", k);
           refreshBadges();
         }}
+        canGoBack={canGoBack}
+        canGoForward={canGoForward}
+        onBack={handleBack}
+        onForward={handleForward}
         workspaces={workspaces}
         workspaceId={workspaceId}
         onChangeWorkspace={handleWorkspaceChange}
         user={authUser}
         onLogout={handleLogout}
-        onViewHome={() => setViewMode("home")}
+        onViewHome={() => navigateTo("home")}
         pendingApprovalsCount={pendingCount}
         runtimeMode={runtimeMode}
       >
-        {nav === "overview" && <OverviewPage workspaceId={workspaceId} onNavigate={setNav} />}
+        {nav === "overview" && (
+          <OverviewPage
+            workspaceId={workspaceId}
+            onNavigate={(k) => {
+              navigateTo("tower", k);
+              refreshBadges();
+            }}
+          />
+        )}
         {nav === "agents" && <AgentsPage workspaceId={workspaceId} />}
         {nav === "workflows" && (
           <WorkflowsPage workspaceId={workspaceId} onWorkflowChanged={refreshBadges} />

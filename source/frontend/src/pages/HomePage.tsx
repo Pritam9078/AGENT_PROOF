@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import {
   Activity,
+  ArrowLeft,
   ArrowRight,
   BarChart3,
   Bot,
@@ -200,10 +201,18 @@ const TECH_STACK = [
 
 export function HomePage({
   isAuthenticated,
+  canGoBack = false,
+  canGoForward = false,
+  onBack,
+  onForward,
   onEnterLogin,
   onEnterControlTower,
 }: {
   isAuthenticated: boolean;
+  canGoBack?: boolean;
+  canGoForward?: boolean;
+  onBack?: () => void;
+  onForward?: () => void;
   onEnterLogin: () => void;
   onEnterControlTower: () => void;
 }) {
@@ -256,6 +265,32 @@ export function HomePage({
             </a>
           </nav>
           <div className="flex items-center gap-2">
+            {(canGoBack || canGoForward) && (
+              <div className="flex items-center gap-1" role="group" aria-label="Page History Navigation">
+                <PillButton
+                  variant="outline"
+                  size="sm"
+                  className="size-8 px-0"
+                  disabled={!canGoBack}
+                  onClick={onBack}
+                  title="Go back"
+                  aria-label="Go back"
+                >
+                  <ArrowLeft className="size-3.5" />
+                </PillButton>
+                <PillButton
+                  variant="outline"
+                  size="sm"
+                  className="size-8 px-0"
+                  disabled={!canGoForward}
+                  onClick={onForward}
+                  title="Go forward"
+                  aria-label="Go forward"
+                >
+                  <ArrowRight className="size-3.5" />
+                </PillButton>
+              </div>
+            )}
             {isAuthenticated ? (
               <PillButton size="sm" onClick={onEnterControlTower}>
                 Open Control Tower <ArrowRight className="size-3.5" />

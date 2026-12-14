@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { CheckCircle2, Eye, EyeOff, KeyRound, Lock, ShieldCheck, UserPlus } from "lucide-react";
+import { ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, Lock, ShieldCheck, UserPlus } from "lucide-react";
 import { BrandLogo, PillButton } from "@/components/ap/Kit";
 import { authApi, type AuthResponse } from "@/services/api";
 import { toast } from "sonner";
@@ -26,9 +26,13 @@ const SECURITY_PILLARS = [
 export function LoginPage({
   onAuthenticated,
   onBackHome,
+  canGoForward = false,
+  onForward,
 }: {
   onAuthenticated: (auth: AuthResponse) => void;
   onBackHome?: () => void;
+  canGoForward?: boolean;
+  onForward?: () => void;
 }) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [name, setName] = useState("");
@@ -73,6 +77,17 @@ export function LoginPage({
                   className="rounded-full border px-3 py-1 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
                 >
                   ← Back Home
+                </button>
+              )}
+              {canGoForward && (
+                <button
+                  type="button"
+                  onClick={onForward}
+                  title="Go forward"
+                  aria-label="Go forward"
+                  className="grid size-7 place-items-center rounded-full border text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <ArrowRight className="size-3.5" />
                 </button>
               )}
               <span className="inline-flex items-center gap-1.5 rounded-full border bg-secondary/60 px-3 py-1 text-xs font-medium text-foreground">

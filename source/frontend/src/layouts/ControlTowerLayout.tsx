@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from "react";
 import {
   Activity,
+  ArrowLeft,
+  ArrowRight,
   BarChart3,
   Bot,
   CheckSquare,
@@ -41,6 +43,10 @@ interface NavItem {
 export function ControlTowerLayout({
   active,
   onNavigate,
+  canGoBack = false,
+  canGoForward = false,
+  onBack,
+  onForward,
   workspaces,
   workspaceId,
   onChangeWorkspace,
@@ -53,6 +59,10 @@ export function ControlTowerLayout({
 }: {
   active: NavKey;
   onNavigate: (k: NavKey) => void;
+  canGoBack?: boolean;
+  canGoForward?: boolean;
+  onBack?: () => void;
+  onForward?: () => void;
   workspaces: Workspace[];
   workspaceId: string;
   onChangeWorkspace: (wsId: string) => void;
@@ -195,6 +205,30 @@ export function ControlTowerLayout({
               >
                 <Menu className="size-4" />
               </PillButton>
+              <div className="flex items-center gap-1" role="group" aria-label="Page History Navigation">
+                <PillButton
+                  variant="outline"
+                  size="sm"
+                  className="size-9 px-0"
+                  disabled={!canGoBack}
+                  onClick={onBack}
+                  title="Go back"
+                  aria-label="Go back"
+                >
+                  <ArrowLeft className="size-4" />
+                </PillButton>
+                <PillButton
+                  variant="outline"
+                  size="sm"
+                  className="size-9 px-0"
+                  disabled={!canGoForward}
+                  onClick={onForward}
+                  title="Go forward"
+                  aria-label="Go forward"
+                >
+                  <ArrowRight className="size-4" />
+                </PillButton>
+              </div>
               <label className="sr-only" htmlFor="ws-select">
                 Workspace
               </label>
