@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
+  appendAuditEvent,
   createPolicy,
   listAuditLogs,
   listGuardrailScans,
@@ -64,6 +65,25 @@ export async function governanceRoutes(app: FastifyInstance) {
   });
 
   app.get("/api/v1/governance/audit/verify", { preHandler: requireCap("governance.view") }, async (req) => {
+    return verifyAuditChain(req.actor.workspaceId);
+  });
+
+  app.post("/api/v1/governance/pqc/verify", { preHandler: requireCap("governance.view") }, async (req) => {
+    const verified = await verifyAuditChain(req.actor.workspaceId);
+    await appendAuditEvent({
+      workspaceId: req.actor.workspaceId,
+      actorType: "user",
+      actorName: req.actor.userName,
+      action: "pqc.attested",
+      resourceType: "audit_ledger",
+      resourceId: req.actor.workspaceId,
+      outcome: verified.valid && verified.pqc.dsaVerified && verified.pqc.kemEnvelopeVerified ? "allow" : "deny",
+      detail: {
+        sha3HeadHash: verified.pqc.sha3HeadHash.slice(0, 24),
+        dsaFingerprint: verified.pqc.dsaFingerprint,
+        kemEnvelopeVerified: verified.pqc.kemEnvelopeVerified,
+      },
+    });
     return verifyAuditChain(req.actor.workspaceId);
   });
 

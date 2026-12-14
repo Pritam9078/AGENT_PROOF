@@ -304,3 +304,13 @@ CREATE TABLE IF NOT EXISTS workspace_webhooks (
   last_sent_at    TEXT,
   updated_at      TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS workspace_pqc_keys (
+  workspace_id       TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
+  kem_public_key     TEXT NOT NULL,
+  kem_secret_key_enc TEXT NOT NULL,
+  dsa_public_key     TEXT NOT NULL,
+  dsa_secret_key_enc TEXT NOT NULL,
+  created_at         TEXT NOT NULL,
+  updated_at         TEXT NOT NULL
+);

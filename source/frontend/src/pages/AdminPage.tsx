@@ -320,9 +320,9 @@ export function AdminPage({
         />
         <StatCard
           label="Audit Ledger Integrity"
-          value={data.system.auditChainValid ? "SHA-256 Verified" : "Tamper Alert"}
+          value={data.system.auditChainValid ? "SHA-256 + PQC" : "Tamper Alert"}
           tone={data.system.auditChainValid ? "ok" : "bad"}
-          sub={`${data.system.auditRecordCount} chained records`}
+          sub={`${data.system.auditRecordCount} quantum-attested records`}
         />
       </div>
 

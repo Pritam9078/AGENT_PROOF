@@ -201,13 +201,14 @@ export async function exportAuditBundle(workspaceId: string) {
   const db = getDb();
   const [workspace, chainStatus, records] = await Promise.all([
     db.get(`SELECT * FROM workspaces WHERE id = ?`, [workspaceId]),
-    verifyAuditChain(workspaceId),
+    verifyAuditChain(workspaceId, { includeFullPqc: true }),
     db.all(`SELECT * FROM audit_logs WHERE workspace_id = ? ORDER BY seq ASC`, [workspaceId]),
   ]);
 
   return {
     certificate: {
       platform: "AgentProof Control Tower",
+      cryptographyStandard: "SHA-256 + SHA3-512 + NIST FIPS 203 (ML-KEM-768) + NIST FIPS 204 (ML-DSA-65)",
       workspaceId,
       workspaceName: workspace?.name ?? workspaceId,
       environment: workspace?.environment ?? "production",

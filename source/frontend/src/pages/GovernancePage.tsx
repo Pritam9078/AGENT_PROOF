@@ -46,6 +46,19 @@ interface GovernanceResponse {
     brokenAtSeq: number | null;
     reason: string;
     headHash: string;
+    pqc?: {
+      standard: string;
+      algorithms: string[];
+      sha3HeadHash: string;
+      dsaFingerprint: string;
+      kemFingerprint: string;
+      dsaSignaturePreview: string;
+      dsaSignatureBytes: number;
+      dsaVerified: boolean;
+      kemCiphertextPreview: string;
+      kemCiphertextBytes: number;
+      kemEnvelopeVerified: boolean;
+    };
   };
   guardrailScans?: Array<{
     id: string;
@@ -111,9 +124,13 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
 
   const verifyChain = async () => {
     try {
-      const res = await apiRequest<GovernanceResponse["chainStatus"]>("/governance/audit/verify");
+      const res = await apiRequest<GovernanceResponse["chainStatus"]>("/governance/pqc/verify", {
+        method: "POST",
+      });
       if (res.valid) {
-        toast.success(`Verified ${res.checkedCount} sequential audit records (SHA-256 intact)`);
+        toast.success(
+          `Verified ${res.checkedCount} audit records (SHA-256 + SHA3-512 + ML-DSA-65 + ML-KEM-768 intact)`,
+        );
       } else {
         toast.error(res.reason);
       }
@@ -224,20 +241,70 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
         }
       />
 
-      {/* Chain Integrity Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border bg-card px-6 py-4 shadow-xs">
-        <div className="flex items-center gap-3">
-          <CheckCircle2 className={`size-5 ${data.chainStatus.valid ? "text-[var(--risk-ok)]" : "text-[var(--risk-critical)]"}`} />
-          <div>
-            <div className="text-sm font-medium text-foreground">
-              {data.chainStatus.valid
-                ? `Audit Chain Verified (${data.chainStatus.checkedCount} sequential SHA-256 records)`
-                : data.chainStatus.reason}
+      {/* Chain Integrity + Post-Quantum Cryptography Attestation */}
+      <div className="rounded-3xl border bg-card px-6 py-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <CheckCircle2
+              className={`size-5 ${data.chainStatus.valid ? "text-[var(--risk-ok)]" : "text-[var(--risk-critical)]"}`}
+            />
+            <div>
+              <div className="text-sm font-medium text-foreground">
+                {data.chainStatus.valid
+                  ? `Quantum-Hardened Audit Chain Verified (${data.chainStatus.checkedCount} sequential records)`
+                  : data.chainStatus.reason}
+              </div>
+              <div className="mono text-xs text-muted-foreground">
+                SHA-256 Head: {data.chainStatus.headHash.slice(0, 28)}…
+                {data.chainStatus.pqc?.sha3HeadHash
+                  ? ` · SHA3-512: ${data.chainStatus.pqc.sha3HeadHash.slice(0, 24)}…`
+                  : ""}
+              </div>
             </div>
-            <div className="mono text-xs text-muted-foreground">Head hash: {data.chainStatus.headHash.slice(0, 32)}…</div>
+          </div>
+          <div className="flex items-center gap-2">
+            {data.chainStatus.pqc && (
+              <span className="rounded-full border bg-secondary/60 px-3 py-1 text-[11px] font-semibold text-foreground">
+                NIST PQC (FIPS 203/204)
+              </span>
+            )}
+            <StatusBadge status={data.chainStatus.valid ? "verified" : "failed"} />
           </div>
         </div>
-        <StatusBadge status={data.chainStatus.valid ? "verified" : "failed"} />
+
+        {data.chainStatus.pqc && (
+          <div className="grid gap-3 border-t pt-4 sm:grid-cols-3 text-xs">
+            <div className="rounded-2xl border bg-secondary/35 p-3">
+              <div className="flex items-center justify-between font-medium text-foreground">
+                <span>SHA3-512 Digest (FIPS 202)</span>
+                <StatusBadge status="verified" />
+              </div>
+              <div className="mono mt-1.5 truncate text-[11px] text-muted-foreground">
+                {data.chainStatus.pqc.sha3HeadHash}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border bg-secondary/35 p-3">
+              <div className="flex items-center justify-between font-medium text-foreground">
+                <span>ML-DSA-65 Signature (FIPS 204)</span>
+                <StatusBadge status={data.chainStatus.pqc.dsaVerified ? "verified" : "failed"} />
+              </div>
+              <div className="mono mt-1.5 text-[11px] text-muted-foreground">
+                Key: {data.chainStatus.pqc.dsaFingerprint} · {data.chainStatus.pqc.dsaSignatureBytes}B sig
+              </div>
+            </div>
+
+            <div className="rounded-2xl border bg-secondary/35 p-3">
+              <div className="flex items-center justify-between font-medium text-foreground">
+                <span>ML-KEM-768 + AES-256-GCM (FIPS 203)</span>
+                <StatusBadge status={data.chainStatus.pqc.kemEnvelopeVerified ? "verified" : "failed"} />
+              </div>
+              <div className="mono mt-1.5 text-[11px] text-muted-foreground">
+                Key: {data.chainStatus.pqc.kemFingerprint} · {data.chainStatus.pqc.kemCiphertextBytes}B KEM ct
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Policies */}

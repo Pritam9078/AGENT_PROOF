@@ -57,5 +57,27 @@ describe("Hash-Chained Audit Integrity", () => {
     const res = await verifyAuditChain("ws_core_ops");
     expect(res.valid).toBe(true);
     expect(res.checkedCount).toBeGreaterThanOrEqual(13);
+    expect(res.pqc.dsaVerified).toBe(true);
+    expect(res.pqc.kemEnvelopeVerified).toBe(true);
+    expect(res.pqc.sha3HeadHash).toHaveLength(128);
+  });
+
+  it("attests SHA-256 + SHA3-512 + ML-DSA-65 + ML-KEM-768 sealed bundles", async () => {
+    const {
+      getOrCreateWorkspacePqcKeys,
+      sealWithMlKemAesGcm,
+      unsealWithMlKemAesGcm,
+      signWithMlDsa,
+      verifyWithMlDsa,
+    } = await import("../src/core/pqc.js");
+    const keys = await getOrCreateWorkspacePqcKeys("ws_core_ops");
+    const sample = JSON.stringify({ ledger: "agentproof", seq: 1 });
+    const sealed = sealWithMlKemAesGcm(sample, keys.kemPublicKey);
+    const opened = unsealWithMlKemAesGcm(sealed, keys.kemSecretKey);
+    expect(opened).toBe(sample);
+
+    const sig = signWithMlDsa(sample, keys.dsaSecretKey);
+    expect(verifyWithMlDsa(sample, sig, keys.dsaPublicKey)).toBe(true);
+    expect(verifyWithMlDsa(`${sample}-tampered`, sig, keys.dsaPublicKey)).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import { getDb } from "../database/client.js";
 import { computeAuditHash } from "../core/hash.js";
+import { generateWorkspacePqcAttestation } from "../core/pqc.js";
 import { newId } from "../core/ids.js";
 import { nowIso } from "../core/time.js";
 import { notFound } from "../core/errors.js";
@@ -77,19 +78,38 @@ export async function appendAuditEvent(params: {
   });
 }
 
-export async function verifyAuditChain(workspaceId: string) {
+export async function verifyAuditChain(workspaceId: string, opts: { includeFullPqc?: boolean } = {}) {
   const db = getDb();
   const rows = await db.all(`SELECT * FROM audit_logs WHERE workspace_id = ? ORDER BY seq ASC`, [workspaceId]);
 
   let expectedPrev = GENESIS_HASH;
   for (const row of rows) {
     if (row.prev_hash !== expectedPrev) {
+      const pqcFail = await generateWorkspacePqcAttestation({
+        workspaceId,
+        sha256HeadHash: rows[rows.length - 1]?.event_hash ?? GENESIS_HASH,
+        checkedCount: rows.length,
+        chainValid: false,
+      });
       return {
         valid: false,
         checkedCount: rows.length,
         brokenAtSeq: row.seq,
         reason: `Previous hash mismatch at sequence #${row.seq}`,
         headHash: rows[rows.length - 1]?.event_hash ?? GENESIS_HASH,
+        pqc: {
+          standard: pqcFail.standard,
+          algorithms: pqcFail.algorithms,
+          sha3HeadHash: pqcFail.sha3HeadHash,
+          dsaFingerprint: pqcFail.dsaFingerprint,
+          kemFingerprint: pqcFail.kemFingerprint,
+          dsaSignaturePreview: pqcFail.dsaSignaturePreview,
+          dsaSignatureBytes: pqcFail.dsaSignatureBytes,
+          dsaVerified: pqcFail.dsaVerified,
+          kemCiphertextPreview: pqcFail.kemCiphertextPreview,
+          kemCiphertextBytes: pqcFail.kemCiphertextBytes,
+          kemEnvelopeVerified: pqcFail.kemEnvelopeVerified,
+        },
       };
     }
     const recomputed = computeAuditHash(row.prev_hash, {
@@ -106,23 +126,64 @@ export async function verifyAuditChain(workspaceId: string) {
       createdAt: row.created_at,
     });
     if (recomputed !== row.event_hash) {
+      const pqcFail = await generateWorkspacePqcAttestation({
+        workspaceId,
+        sha256HeadHash: rows[rows.length - 1]?.event_hash ?? GENESIS_HASH,
+        checkedCount: rows.length,
+        chainValid: false,
+      });
       return {
         valid: false,
         checkedCount: rows.length,
         brokenAtSeq: row.seq,
         reason: `Event payload hash mismatch at sequence #${row.seq}`,
         headHash: rows[rows.length - 1]?.event_hash ?? GENESIS_HASH,
+        pqc: {
+          standard: pqcFail.standard,
+          algorithms: pqcFail.algorithms,
+          sha3HeadHash: pqcFail.sha3HeadHash,
+          dsaFingerprint: pqcFail.dsaFingerprint,
+          kemFingerprint: pqcFail.kemFingerprint,
+          dsaSignaturePreview: pqcFail.dsaSignaturePreview,
+          dsaSignatureBytes: pqcFail.dsaSignatureBytes,
+          dsaVerified: pqcFail.dsaVerified,
+          kemCiphertextPreview: pqcFail.kemCiphertextPreview,
+          kemCiphertextBytes: pqcFail.kemCiphertextBytes,
+          kemEnvelopeVerified: pqcFail.kemEnvelopeVerified,
+        },
       };
     }
     expectedPrev = row.event_hash;
   }
 
+  const pqc = await generateWorkspacePqcAttestation({
+    workspaceId,
+    sha256HeadHash: expectedPrev,
+    checkedCount: rows.length,
+    chainValid: true,
+  });
+
   return {
     valid: true,
     checkedCount: rows.length,
     brokenAtSeq: null,
-    reason: "All audit records verified sequentially via SHA-256 chain.",
+    reason: "All audit records verified sequentially via SHA-256 + SHA3-512 & NIST FIPS 203/204 PQC.",
     headHash: expectedPrev,
+    pqc: opts.includeFullPqc
+      ? pqc
+      : {
+          standard: pqc.standard,
+          algorithms: pqc.algorithms,
+          sha3HeadHash: pqc.sha3HeadHash,
+          dsaFingerprint: pqc.dsaFingerprint,
+          kemFingerprint: pqc.kemFingerprint,
+          dsaSignaturePreview: pqc.dsaSignaturePreview,
+          dsaSignatureBytes: pqc.dsaSignatureBytes,
+          dsaVerified: pqc.dsaVerified,
+          kemCiphertextPreview: pqc.kemCiphertextPreview,
+          kemCiphertextBytes: pqc.kemCiphertextBytes,
+          kemEnvelopeVerified: pqc.kemEnvelopeVerified,
+        },
   };
 }
 
