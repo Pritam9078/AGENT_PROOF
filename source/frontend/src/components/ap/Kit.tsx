@@ -9,7 +9,7 @@ export function cn(...inputs: ClassValue[]) {
 
 export function AgentProofMark({ className = "size-7" }: { className?: string }) {
   return (
-    <svg viewBox="8 3 48 58" className={className} role="img" aria-label="AgentProof mark">
+    <svg viewBox="0 0 64 64" className={className} role="img" aria-label="AgentProof mark">
       <defs>
         <linearGradient id="ap-mark-gm" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#CFE0FB" />
@@ -17,12 +17,26 @@ export function AgentProofMark({ className = "size-7" }: { className?: string })
           <stop offset="1" stopColor="#A99AF6" />
         </linearGradient>
       </defs>
+      <rect x="4" y="4" width="56" height="56" rx="16" fill="#0F1115" />
       <path
-        d="M30.2 5.2a4 4 0 0 1 3.6 0L50.6 12a4 4 0 0 1 2.4 3.7V30C53 43.5 44 53 32 59.5 20 53 11 43.5 11 30V15.7a4 4 0 0 1 2.4-3.7Z"
-        fill="#0F1115"
+        d="M32 16L19 45M32 16L45 45"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth="3.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
-      <circle cx="32" cy="31" r="10.5" fill="none" stroke="#FFFFFF" strokeWidth="2.6" />
-      <circle cx="32" cy="31" r="4.8" fill="url(#ap-mark-gm)" />
+      <path
+        d="M23.5 34.5L29.5 40L41.5 29.5"
+        fill="none"
+        stroke="url(#ap-mark-gm)"
+        strokeWidth="3.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="32" cy="16" r="4.4" fill="url(#ap-mark-gm)" />
+      <circle cx="19" cy="45" r="3.4" fill="#FFFFFF" />
+      <circle cx="45" cy="45" r="3.4" fill="#FFFFFF" />
     </svg>
   );
 }

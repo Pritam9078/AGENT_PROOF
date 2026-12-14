@@ -25,40 +25,48 @@ function createSkyEnvCanvas(): HTMLCanvasElement {
   return c;
 }
 
-function createShieldEmblemTexture(): THREE.CanvasTexture {
+function createAgentProofCrestTexture(): THREE.CanvasTexture {
   const c = document.createElement("canvas");
   c.width = 256;
   c.height = 256;
   const g = c.getContext("2d")!;
   const rad = g.createLinearGradient(0, 0, 256, 256);
-  rad.addColorStop(0, "#7c98f2");
+  rad.addColorStop(0, "#839ef5");
   rad.addColorStop(0.55, "#8da6f4");
   rad.addColorStop(1, "#a99af6");
   g.fillStyle = rad;
   g.fillRect(0, 0, 256, 256);
 
-  // Subtle concentric control-tower rings + core node
-  g.strokeStyle = "rgba(255,255,255,0.92)";
-  g.lineWidth = 10;
+  // AgentProof 'A' orchestration triad + proof checkmark
+  g.strokeStyle = "rgba(255,255,255,0.95)";
+  g.lineWidth = 12;
+  g.lineCap = "round";
+  g.lineJoin = "round";
   g.beginPath();
-  g.arc(128, 128, 62, 0, Math.PI * 2);
+  g.moveTo(128, 66);
+  g.lineTo(80, 178);
+  g.moveTo(128, 66);
+  g.lineTo(176, 178);
   g.stroke();
 
-  g.lineWidth = 6;
+  g.strokeStyle = "#eaf0ff";
+  g.lineWidth = 12;
   g.beginPath();
-  g.moveTo(128, 42);
-  g.lineTo(198, 72);
-  g.lineTo(198, 132);
-  g.quadraticCurveTo(198, 188, 128, 218);
-  g.quadraticCurveTo(58, 188, 58, 132);
-  g.lineTo(58, 72);
-  g.closePath();
+  g.moveTo(96, 138);
+  g.lineTo(120, 160);
+  g.lineTo(164, 120);
   g.stroke();
 
-  g.fillStyle = "#ffffff";
-  g.beginPath();
-  g.arc(128, 128, 20, 0, Math.PI * 2);
-  g.fill();
+  [
+    [128, 66, 15],
+    [80, 178, 12],
+    [176, 178, 12],
+  ].forEach(([cx, cy, r]) => {
+    g.fillStyle = "#ffffff";
+    g.beginPath();
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.fill();
+  });
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -235,7 +243,7 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
     makeAgentNode(0xa99af6, 1.9, Math.PI * 0.72, orbitGroupB);
 
     // 4. Smooth Circular Floating Cryptographic Crest Disc
-    const emblemTex = createShieldEmblemTexture();
+    const emblemTex = createAgentProofCrestTexture();
     const badgeMat = new THREE.MeshPhysicalMaterial({
       map: emblemTex,
       metalness: 0.16,
