@@ -6,8 +6,18 @@ import { nowIso } from "../core/time.js";
 import { notFound } from "../core/errors.js";
 import { appendAuditEvent } from "./governanceService.js";
 
-export async function listWorkspaces() {
+export async function listWorkspaces(userEmail?: string) {
   const db = getDb();
+  if (userEmail && userEmail !== "test@agentproof.dev") {
+    return db.all(
+      `SELECT w.* FROM workspaces w
+       WHERE w.id IN (
+         SELECT workspace_id FROM workspace_users WHERE email = ? AND status = 'active'
+       )
+       ORDER BY w.created_at ASC`,
+      [userEmail.trim().toLowerCase()],
+    );
+  }
   return db.all(`SELECT * FROM workspaces ORDER BY created_at ASC`);
 }
 

@@ -298,7 +298,7 @@ export function HomePage({
             <div className="flex items-center gap-3">
               <div className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex">
                 <CheckCircle2 className="size-4 text-[var(--risk-ok)]" />
-                Demo Accounts Included
+                Zero-Trust RBAC Enforced
               </div>
               <PillButton onClick={isAuthenticated ? onEnterControlTower : onEnterLogin}>
                 {isAuthenticated ? "Go to Dashboard" : "Sign In Now"} <ArrowRight className="size-4" />

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Save } from "lucide-react";
+import { KeyRound, Plus, Save } from "lucide-react";
 import { toast } from "sonner";
 import {
   ErrorState,
@@ -11,7 +11,7 @@ import {
 } from "@/components/ap/Kit";
 import { DataTable, type Column } from "@/components/ap/DataTable";
 import { Modal } from "@/components/ui/Modal";
-import { apiRequest } from "@/services/api";
+import { apiRequest, authApi } from "@/services/api";
 import type { RoleName } from "@/types";
 
 interface SettingsResponse {
@@ -62,6 +62,10 @@ export function SettingsPage({
   const [invName, setInvName] = useState("");
   const [invEmail, setInvEmail] = useState("");
   const [invRole, setInvRole] = useState<RoleName>("operator");
+
+  const [currPass, setCurrPass] = useState("");
+  const [nextPass, setNextPass] = useState("");
+  const [updatingPass, setUpdatingPass] = useState(false);
 
   const load = () => {
     setLoading(true);
@@ -299,6 +303,59 @@ export function SettingsPage({
         </SectionHeading>
         <DataTable caption="Workspace Users" columns={userCols} rows={data.users} rowKey={(u) => u.id} />
       </div>
+
+      {/* Account Password Update */}
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setUpdatingPass(true);
+          try {
+            await authApi.changePassword({ currentPassword: currPass, newPassword: nextPass });
+            toast.success("Your account password was updated cleanly.");
+            setCurrPass("");
+            setNextPass("");
+          } catch (err: any) {
+            toast.error(err.message);
+          } finally {
+            setUpdatingPass(false);
+          }
+        }}
+        className="rounded-3xl border bg-card p-6 shadow-xs space-y-4"
+      >
+        <SectionHeading
+          title="Account Security — Update Password"
+          description="Rotate your own operator password without needing administrator intervention"
+        />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="text-xs font-medium text-muted-foreground">Current Password</label>
+            <input
+              type="password"
+              required
+              value={currPass}
+              onChange={(e) => setCurrPass(e.target.value)}
+              className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-muted-foreground">New Password (min 8 chars)</label>
+            <input
+              type="password"
+              required
+              minLength={8}
+              value={nextPass}
+              onChange={(e) => setNextPass(e.target.value)}
+              className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+            />
+          </div>
+        </div>
+        <div className="flex justify-end">
+          <PillButton type="submit" disabled={updatingPass}>
+            <KeyRound className="size-3.5" />
+            {updatingPass ? "Updating…" : "Update My Password"}
+          </PillButton>
+        </div>
+      </form>
 
       <Modal open={inviteOpen} onClose={() => setInviteOpen(false)} title="Add Workspace Operator" description="Assign an RBAC role for AgentProof governance.">
         <form onSubmit={inviteUser} className="space-y-4">

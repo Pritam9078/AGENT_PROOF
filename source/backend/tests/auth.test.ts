@@ -105,6 +105,39 @@ describe("Authentication, Sessions & Role Authorization", () => {
     });
     expect(reg.statusCode).toBe(201);
     expect(reg.json().user.role).toBe("operator");
+
+    const opToken = reg.json().token;
+
+    // Cross-workspace isolation: newly registered operator cannot access FinOps workspace
+    const crossWs = await app.inject({
+      method: "GET",
+      url: "/api/v1/overview",
+      headers: { Authorization: `Bearer ${opToken}`, "x-workspace-id": "ws_finops" },
+    });
+    expect(crossWs.statusCode).toBe(403);
+
+    // /workspaces requires auth and only lists user's workspaces
+    const unauthWs = await app.inject({ method: "GET", url: "/api/v1/workspaces" });
+    expect(unauthWs.statusCode).toBe(401);
+    const opWs = await app.inject({ method: "GET", url: "/api/v1/workspaces", headers: { Authorization: `Bearer ${opToken}` } });
+    expect(opWs.statusCode).toBe(200);
+    expect(opWs.json().items.map((w: any) => w.id)).toEqual(["ws_core_ops"]);
+
+    // Password rotation works and verifies old password afterwards
+    const chg = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/change-password",
+      headers: { Authorization: `Bearer ${opToken}` },
+      payload: { currentPassword: "StrongPass!2026", newPassword: "NewStrongPass!99" },
+    });
+    expect(chg.statusCode).toBe(200);
+
+    const relogin = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { email: "newop@agentproof.dev", password: "NewStrongPass!99" },
+    });
+    expect(relogin.statusCode).toBe(200);
     await app.close();
   });
 });

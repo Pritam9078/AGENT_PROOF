@@ -128,6 +128,13 @@ export const authApi = {
     return apiRequest<{ user: AuthenticatedUser; capabilities: string[] }>("/auth/me");
   },
 
+  async changePassword(input: { currentPassword: string; newPassword: string }): Promise<{ ok: boolean }> {
+    return apiRequest<{ ok: boolean }>("/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
   async logout(): Promise<void> {
     try {
       await apiRequest<{ ok: boolean }>("/auth/logout", { method: "POST" });

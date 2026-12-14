@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { loginWithPassword, logoutSession, registerOperator } from "../services/authService.js";
+import { changeOwnPassword, loginWithPassword, logoutSession, registerOperator } from "../services/authService.js";
 import { ROLE_CAPABILITIES } from "../governance/capabilities.js";
 import { requireAuthenticated } from "./authMiddleware.js";
 
@@ -36,6 +36,22 @@ export async function authRoutes(app: FastifyInstance) {
       await logoutSession(auth.slice(7).trim());
     }
     return { ok: true };
+  });
+
+  app.post("/api/v1/auth/change-password", { preHandler: requireAuthenticated }, async (req) => {
+    const body = z
+      .object({
+        currentPassword: z.string().min(4).max(128),
+        newPassword: z.string().min(8).max(128),
+      })
+      .parse(req.body);
+    return changeOwnPassword({
+      userId: req.actor.userId,
+      workspaceId: req.actor.workspaceId,
+      userName: req.actor.userName,
+      currentPassword: body.currentPassword,
+      newPassword: body.newPassword,
+    });
   });
 
   app.get("/api/v1/auth/me", { preHandler: requireAuthenticated }, async (req) => {

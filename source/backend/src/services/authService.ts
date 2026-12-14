@@ -139,6 +139,50 @@ export async function resolveSessionToken(rawToken: string) {
   };
 }
 
+export async function resolveWorkspaceMembership(email: string, workspaceId: string) {
+  const db = getDb();
+  const row = await db.get(
+    `SELECT id, role, status FROM workspace_users WHERE workspace_id = ? AND email = ? AND status = 'active'`,
+    [workspaceId, email.trim().toLowerCase()],
+  );
+  if (!row) return null;
+  return { id: String(row.id), role: row.role as RoleName };
+}
+
+export async function changeOwnPassword(input: {
+  userId: string;
+  workspaceId: string;
+  userName: string;
+  currentPassword: string;
+  newPassword: string;
+}) {
+  const db = getDb();
+  const cred = await db.get(`SELECT * FROM user_credentials WHERE user_id = ?`, [input.userId]);
+  if (!cred || !verifyPassword(input.currentPassword, cred.password_hash, cred.salt)) {
+    throw unauthorized("Current password is incorrect.");
+  }
+
+  const { hash, salt } = hashPassword(input.newPassword);
+  await db.run(`UPDATE user_credentials SET password_hash = ?, salt = ?, updated_at = ? WHERE user_id = ?`, [
+    hash,
+    salt,
+    nowIso(),
+    input.userId,
+  ]);
+
+  await appendAuditEvent({
+    workspaceId: input.workspaceId,
+    actorType: "user",
+    actorName: input.userName,
+    action: "auth.password_changed",
+    resourceType: "workspace_user",
+    resourceId: input.userId,
+    outcome: "allow",
+  });
+
+  return { ok: true };
+}
+
 export async function logoutSession(rawToken: string) {
   const db = getDb();
   const resolved = await resolveSessionToken(rawToken);

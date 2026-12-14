@@ -7,11 +7,11 @@ import {
   updateSettings,
   updateWorkspaceUserRole,
 } from "../services/settingsService.js";
-import { requireCap } from "./authMiddleware.js";
+import { requireAuthenticated, requireCap } from "./authMiddleware.js";
 
 export async function settingsRoutes(app: FastifyInstance) {
-  app.get("/api/v1/workspaces", async () => {
-    return { items: await listWorkspaces() };
+  app.get("/api/v1/workspaces", { preHandler: requireAuthenticated }, async (req) => {
+    return { items: await listWorkspaces(req.actor.userEmail) };
   });
 
   app.get("/api/v1/settings", { preHandler: requireCap("settings.view") }, async (req) => {

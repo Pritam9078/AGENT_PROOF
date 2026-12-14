@@ -1,7 +1,7 @@
 import type { FastifyRequest } from "fastify";
 import { forbidden, unauthorized } from "../core/errors.js";
 import { hasCapability, type Capability, type RoleName } from "../governance/capabilities.js";
-import { resolveSessionToken } from "../services/authService.js";
+import { resolveSessionToken, resolveWorkspaceMembership } from "../services/authService.js";
 import { env } from "../config/env.js";
 
 export interface RequestActor {
@@ -27,13 +27,31 @@ export async function attachActorContext(req: FastifyRequest): Promise<void> {
       const session = await resolveSessionToken(tok);
       if (session) {
         const requestedWs = String(req.headers["x-workspace-id"] ?? "").trim();
+        const isAuthOrPublic =
+          req.url === "/api/health" ||
+          req.url.startsWith("/api/v1/auth/") ||
+          req.url.startsWith("/api/v1/public/");
+        let activeWs = session.workspaceId;
+        let activeUserId = session.userId;
+        let activeRole = session.role;
+
+        if (!isAuthOrPublic && requestedWs && requestedWs !== session.workspaceId) {
+          const membership = await resolveWorkspaceMembership(session.email, requestedWs);
+          if (!membership) {
+            throw forbidden("You do not have active membership in the requested workspace.");
+          }
+          activeWs = requestedWs;
+          activeUserId = membership.id;
+          activeRole = membership.role;
+        }
+
         req.actor = {
           authenticated: true,
-          userId: session.userId,
-          workspaceId: requestedWs || session.workspaceId,
+          userId: activeUserId,
+          workspaceId: activeWs,
           userName: session.name,
           userEmail: session.email,
-          userRole: session.role,
+          userRole: activeRole,
         };
         return;
       }
