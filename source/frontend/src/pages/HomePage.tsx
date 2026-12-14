@@ -2,15 +2,23 @@ import { useState, type FormEvent } from "react";
 import {
   Activity,
   ArrowRight,
+  BarChart3,
   Bot,
   CheckCircle2,
+  Cpu,
+  Database,
+  FileCheck2,
+  FlaskConical,
   GitBranch,
   KeyRound,
+  Layers,
   Lock,
+  Radio,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
   UserCheck,
+  Users,
 } from "lucide-react";
 import { BrandLogo, PillButton, SeverityBadge, StatusBadge } from "@/components/ap/Kit";
 import { publicGuardrailScan } from "@/services/api";
@@ -30,43 +38,164 @@ const SCAN_PRESETS = [
   },
 ];
 
-const CAPABILITIES = [
+const PIPELINE_STAGES = [
   {
+    step: "01",
+    title: "Identity & Tenant RBAC Gate",
+    detail:
+      "Validates scrypt-hashed credentials, SHA-256 bearer sessions, active workspace membership, and 4-role capability permissions before any API handler executes.",
+  },
+  {
+    step: "02",
+    title: "Pre-Execution Guardrail Scanner",
+    detail:
+      "Intercepts prompt-injection overrides, API keys, database connection URIs, private keys, and PII prior to spending tokens on downstream LLMs.",
+  },
+  {
+    step: "03",
+    title: "Deterministic Policy Engine",
+    detail:
+      "Evaluates agent lifecycle state, tool allowlists, per-run token/cost budgets, and HITL escalation rules—returning ALLOW, REQUIRE_APPROVAL, or DENY.",
+  },
+  {
+    step: "04",
+    title: "DAG Orchestration & Live SSE",
+    detail:
+      "Dispatches sequential, parallel, and hybrid multi-agent groups over Groq Cloud or Deterministic Simulator while streaming live step & A2A events.",
+  },
+  {
+    step: "05",
+    title: "Telemetry & Quantum Audit Proof",
+    detail:
+      "Records spans, costs, and alerts in Supabase PostgreSQL and seals the append-only ledger via SHA-256, SHA3-512, ML-DSA-65, and ML-KEM-768.",
+  },
+];
+
+const MODULES = [
+  {
+    tag: "Control Tower",
+    icon: Layers,
+    title: "Overview & Telemetry KPIs",
+    description:
+      "Unified executive view of registered agents, active workflows, pending HITL approvals, latency trends, token footprints, and cumulative USD cost.",
+  },
+  {
+    tag: "Lifecycle & Sandbox",
+    icon: FlaskConical,
+    title: "Agent Registry & Live Sandbox",
+    description:
+      "Version autonomous agents, control Start/Pause/Stop/Restart state, bind tool allowlists, and test individual prompts live against Groq & guardrails.",
+  },
+  {
+    tag: "DAG Runtime",
     icon: GitBranch,
-    title: "Multi-Agent DAG Orchestration",
+    title: "Multi-Agent Workflows & SSE",
     description:
-      "Compose sequential, parallel, and hybrid pipelines with live SSE step streaming and traceable agent-to-agent handoffs.",
+      "Compose sequential, parallel, and hybrid execution groups with real-time Server-Sent Events streaming, agent-to-agent handoffs, and failed-step retry.",
   },
   {
-    icon: ShieldCheck,
-    title: "Deterministic Governance & Guardrails",
-    description:
-      "Pre-execution prompt injection & secret scanning paired with synchronous tool allowlists and budget ceilings.",
-  },
-  {
-    icon: UserCheck,
-    title: "Human-in-the-Loop Gates",
-    description:
-      "Automatically pause high-risk tool executions for reviewer sign-off and resume workflows seamlessly upon approval.",
-  },
-  {
+    tag: "Observability",
     icon: Activity,
-    title: "Distributed Observability",
+    title: "Traces, Spans & Live Logs",
     description:
-      "Inspect per-step span waterfalls, latency histograms, token consumption, and filterable runtime logs across traces.",
+      "Drill into distributed workflow traces with step-level waterfall timings, input/output token splits, runtime latency charts, and filterable logs.",
   },
   {
+    tag: "Safety Gates",
+    icon: UserCheck,
+    title: "Human-in-the-Loop Approvals",
+    description:
+      "Automatically suspend sensitive tool executions (payouts, production patches) with risk context until an authorized Approver signs off to resume.",
+  },
+  {
+    tag: "Governance & PQC",
+    icon: ShieldCheck,
+    title: "Policies & Quantum Audit Proof",
+    description:
+      "Manage declarative rule policies, inspect guardrail scan logs, and export cryptographic proof certificates (CSV & JSON) verified on the audit chain.",
+  },
+  {
+    tag: "Benchmarking",
     icon: Sparkles,
-    title: "AgentProof Evals & Sandbox",
+    title: "AgentProof Evals (A/B)",
     description:
-      "Test individual agents against live Groq models or benchmark candidate versions side-by-side before rollout.",
+      "Compare baseline vs. candidate agent versions and Groq models side-by-side on compliance, latency, token efficiency, and winner scoring.",
   },
   {
-    icon: Lock,
-    title: "SHA-256 Audit Ledger & RBAC",
+    tag: "Analytics",
+    icon: BarChart3,
+    title: "Performance & Failure Reports",
     description:
-      "Tamper-evident hash-chained audit logs, role-scoped permissions, active session revocation, and proof exports.",
+      "Track workflow success rates, agent utilization histograms, model cost attribution donuts, and root-cause policy/runtime failure tables.",
   },
+  {
+    tag: "Administration",
+    icon: Users,
+    title: "Admin Panel & Webhooks",
+    description:
+      "Force-revoke active operator sessions, suspend/reset accounts, provision isolated tenant workspaces, and dispatch Slack/SIEM webhook alerts.",
+  },
+];
+
+const PQC_SPECS = [
+  {
+    standard: "Sequential Ledger Chain",
+    algo: "SHA-256 Canonical Chain",
+    spec: "64-hex sequential link across actor, action, resource & timestamp.",
+  },
+  {
+    standard: "NIST FIPS 202",
+    algo: "SHA3-512 Quantum Digest",
+    spec: "512-bit Keccak root hash providing 256-bit Grover collision margin.",
+  },
+  {
+    standard: "NIST FIPS 204",
+    algo: "ML-DSA-65 Signatures",
+    spec: "3,309-byte Dilithium post-quantum signature attesting workspace checkpoints.",
+  },
+  {
+    standard: "NIST FIPS 203",
+    algo: "ML-KEM-768 + AES-256-GCM",
+    spec: "1,088-byte Kyber key encapsulation sealing exported Governance Proof envelopes.",
+  },
+];
+
+const RBAC_MATRIX = [
+  {
+    role: "Admin",
+    scope: "Full Control Plane",
+    summary: "Workspace provisioning, session revocation, user roles, policies, workflows & approvals.",
+  },
+  {
+    role: "Operator",
+    scope: "Build & Orchestrate",
+    summary: "Register/manage agents, run Sandbox & Evals, execute & retry DAG workflows.",
+  },
+  {
+    role: "Approver",
+    scope: "HITL Reviewer",
+    summary: "Inspect execution risk context and approve or reject paused HITL tool gates.",
+  },
+  {
+    role: "Auditor",
+    scope: "Read-Only Verifier",
+    summary: "Audit logs, verify SHA-256 + PQC integrity, inspect traces & export compliance reports.",
+  },
+];
+
+const TECH_STACK = [
+  "React 19",
+  "TypeScript",
+  "Tailwind CSS v4",
+  "Recharts",
+  "Fastify 5",
+  "Zod Validation",
+  "Supabase PostgreSQL",
+  "SQLite WAL Fallback",
+  "Groq Cloud Inference",
+  "SSE Live Streaming",
+  "@noble/post-quantum",
+  "Scrypt + AES-256-GCM",
 ];
 
 export function HomePage({
@@ -106,21 +235,24 @@ export function HomePage({
 
   return (
     <div className="relative min-h-screen bg-background text-foreground">
-      <div className="aurora-glow h-[34rem]" />
+      <div className="aurora-glow h-[36rem]" />
 
       {/* Header — seamlessly blended over the hero aurora glow */}
       <header className="relative z-20">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <BrandLogo />
-          <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
+          <nav className="hidden items-center gap-6 text-sm text-muted-foreground lg:flex">
             <a href="#guardrail-demo" className="hover:text-foreground transition-colors">
-              Live Guardrail Demo
+              Live Guardrail
+            </a>
+            <a href="#pipeline" className="hover:text-foreground transition-colors">
+              Execution Pipeline
             </a>
             <a href="#capabilities" className="hover:text-foreground transition-colors">
-              Control Tower Modules
+              Platform Modules
             </a>
-            <a href="#architecture" className="hover:text-foreground transition-colors">
-              Security & Runtime
+            <a href="#security" className="hover:text-foreground transition-colors">
+              PQC &amp; RBAC
             </a>
           </nav>
           <div className="flex items-center gap-2">
@@ -142,13 +274,13 @@ export function HomePage({
         </div>
       </header>
 
-      {/* Hero Section */}
-      <main className="relative z-10 mx-auto max-w-6xl px-4 pb-20 pt-14 sm:px-6">
+      <main className="relative z-10 mx-auto max-w-6xl px-4 pb-16 pt-10 sm:px-6">
+        {/* Hero Section */}
         <section className="grid items-center gap-10 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <div className="inline-flex items-center gap-2 rounded-full border bg-card/80 px-3.5 py-1 text-xs font-medium text-muted-foreground backdrop-blur">
               <span className="size-2 rounded-full bg-[var(--risk-ok)]" />
-              Agent Control Tower · Multi-Agent Orchestration, Observability & Governance
+              Agent Control Tower · Unified Orchestration, Observability &amp; Governance
             </div>
 
             <h1 className="mt-5 font-display text-4xl font-light tracking-tight text-foreground sm:text-5xl lg:text-[3.4rem] lg:leading-[1.08]">
@@ -157,9 +289,9 @@ export function HomePage({
             </h1>
 
             <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground">
-              AgentProof is a unified enterprise control tower for registering autonomous AI agents, orchestrating
-              live multi-agent pipelines, enforcing deterministic governance &amp; HITL gates, and verifying every
-              action on a tamper-evident SHA-256 audit chain.
+              AgentProof gives AI engineering and security teams a single enterprise control tower to register autonomous
+              agents, orchestrate streaming multi-agent pipelines, enforce deterministic policies &amp; human approvals,
+              and prove compliance on a quantum-hardened audit ledger.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -168,26 +300,30 @@ export function HomePage({
                 <ArrowRight className="size-4" />
               </PillButton>
               <a
-                href="#guardrail-demo"
+                href="#pipeline"
                 className="inline-flex items-center gap-2 rounded-full border bg-card px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary"
               >
                 <ShieldAlert className="size-4 text-primary" />
-                Test Prompt Guardrail Live
+                Explore 5-Stage Pipeline
               </a>
             </div>
 
-            <div className="mt-8 grid grid-cols-3 gap-4 border-t pt-6 text-xs">
+            <div className="mt-8 grid grid-cols-2 gap-4 border-t pt-6 text-xs sm:grid-cols-4">
               <div>
-                <div className="font-display text-lg font-medium text-foreground">Groq + Simulator</div>
-                <div className="text-muted-foreground">Live LLM &amp; deterministic offline mode</div>
+                <div className="font-display text-lg font-medium text-foreground">Groq + Sim</div>
+                <div className="text-muted-foreground">Live LLM &amp; deterministic offline runtime</div>
               </div>
               <div>
-                <div className="font-display text-lg font-medium text-foreground">4 RBAC Personas</div>
-                <div className="text-muted-foreground">Admin, Operator, Approver, Auditor</div>
+                <div className="font-display text-lg font-medium text-foreground">9 Modules</div>
+                <div className="text-muted-foreground">Orchestration, Evals, HITL &amp; Admin</div>
               </div>
               <div>
-                <div className="font-display text-lg font-medium text-foreground">SHA-256 Chain</div>
-                <div className="text-muted-foreground">Sequential tamper-evident ledger</div>
+                <div className="font-display text-lg font-medium text-foreground">4 RBAC Roles</div>
+                <div className="text-muted-foreground">Tenant-isolated server permissions</div>
+              </div>
+              <div>
+                <div className="font-display text-lg font-medium text-foreground">NIST PQC</div>
+                <div className="text-muted-foreground">SHA-256 + SHA3-512, ML-DSA-65, ML-KEM</div>
               </div>
             </div>
           </div>
@@ -202,8 +338,8 @@ export function HomePage({
               {scanResult && <StatusBadge status={scanResult.verdict === "clean" ? "allow" : "blocked"} />}
             </div>
             <p className="mt-1.5 text-xs text-muted-foreground">
-              Try a normal task, a prompt injection bypass, or an API secret leak against AgentProof’s deterministic
-              governance scanner:
+              Test a normal task, a prompt injection bypass, or an API key leak directly against AgentProof’s live
+              scanner:
             </p>
 
             <div className="mt-3 flex flex-wrap gap-1.5">
@@ -260,53 +396,193 @@ export function HomePage({
           </div>
         </section>
 
-        {/* Capabilities Grid */}
-        <section id="capabilities" className="mt-20">
+        {/* 5-Stage Governed Execution Pipeline */}
+        <section id="pipeline" className="mt-20">
           <div className="max-w-2xl">
             <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Unified Platform Architecture
+              End-to-End Request Lifecycle
             </div>
             <h2 className="mt-1 font-display text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
-              Every control layer your autonomous agents need in production
+              How every autonomous workflow is verified before &amp; during execution
             </h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              LLM responses never bypass security rules. Every execution follows five deterministic checkpoints persisted
+              to Supabase PostgreSQL.
+            </p>
           </div>
 
-          <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {CAPABILITIES.map((cap) => (
-              <div key={cap.title} className="rounded-3xl border bg-card p-6 shadow-xs">
-                <div className="grid size-10 place-items-center rounded-2xl bg-secondary text-foreground">
-                  <cap.icon className="size-5" />
+          <div className="mt-7 grid gap-4 md:grid-cols-5">
+            {PIPELINE_STAGES.map((stage) => (
+              <div key={stage.step} className="flex flex-col justify-between rounded-3xl border bg-card p-5 shadow-xs">
+                <div>
+                  <span className="mono inline-flex rounded-full border bg-secondary/70 px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
+                    STAGE {stage.step}
+                  </span>
+                  <h3 className="mt-3 font-display text-sm font-semibold text-foreground">{stage.title}</h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{stage.detail}</p>
                 </div>
-                <h3 className="mt-4 font-display text-base font-medium text-foreground">{cap.title}</h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{cap.description}</p>
               </div>
             ))}
           </div>
         </section>
 
-        {/* Runtime & Deployment Strip */}
-        <section id="architecture" className="mt-16 rounded-3xl border bg-card p-7 shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h3 className="font-display text-xl font-medium text-foreground">
-                Ready for Live Multi-Agent Governance
-              </h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Backed by Supabase PostgreSQL, Fastify 5, Groq Cloud inference, SSE live streaming, and strict RBAC.
-              </p>
+        {/* Capabilities / Control Tower Modules Grid */}
+        <section id="capabilities" className="mt-20">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Unified Platform Architecture
+              </div>
+              <h2 className="mt-1 font-display text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
+                Nine integrated modules built for AI governance at scale
+              </h2>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex">
-                <CheckCircle2 className="size-4 text-[var(--risk-ok)]" />
-                Zero-Trust RBAC Enforced
+            <PillButton variant="outline" size="sm" onClick={isAuthenticated ? onEnterControlTower : onEnterLogin}>
+              {isAuthenticated ? "Open Modules" : "Sign In to Explore"} <ArrowRight className="size-3.5" />
+            </PillButton>
+          </div>
+
+          <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {MODULES.map((mod) => (
+              <div key={mod.title} className="rounded-3xl border bg-card p-6 shadow-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="grid size-10 place-items-center rounded-2xl bg-secondary text-foreground">
+                    <mod.icon className="size-5" />
+                  </div>
+                  <span className="rounded-full border bg-secondary/40 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    {mod.tag}
+                  </span>
+                </div>
+                <h3 className="mt-4 font-display text-base font-medium text-foreground">{mod.title}</h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{mod.description}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Post-Quantum Cryptography & RBAC Deep-Dive */}
+        <section id="security" className="mt-20 grid gap-6 lg:grid-cols-12">
+          <div className="rounded-3xl border bg-card p-6 shadow-xs lg:col-span-7">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <Lock className="size-4 text-primary" />
+              Post-Quantum Cryptography Specification
+            </div>
+            <h3 className="mt-2 font-display text-xl font-medium text-foreground">
+              Hybrid SHA-256 + NIST FIPS 202 / 203 / 204 Ledger Protection
+            </h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+              Audit records remain sequentially verifiable via SHA-256 while every governance checkpoint and exported
+              proof certificate is attested with NIST post-quantum algorithms.
+            </p>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              {PQC_SPECS.map((item) => (
+                <div key={item.algo} className="rounded-2xl border bg-secondary/35 p-4 text-xs">
+                  <div className="mono text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    {item.standard}
+                  </div>
+                  <div className="mt-1 font-display text-sm font-semibold text-foreground">{item.algo}</div>
+                  <p className="mt-1 text-muted-foreground leading-relaxed">{item.spec}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-3xl border bg-card p-6 shadow-xs lg:col-span-5">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <FileCheck2 className="size-4 text-primary" />
+              Server-Enforced RBAC Scopes
+            </div>
+            <h3 className="mt-2 font-display text-xl font-medium text-foreground">
+              Strict Separation of Duties Across Teams
+            </h3>
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              Capabilities are validated per workspace on every API route and SSE stream.
+            </p>
+
+            <div className="mt-4 space-y-2.5">
+              {RBAC_MATRIX.map((r) => (
+                <div key={r.role} className="rounded-2xl border bg-secondary/35 p-3 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-foreground">{r.role}</span>
+                    <span className="rounded-full border bg-card px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      {r.scope}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-muted-foreground">{r.summary}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Architecture & Technology Stack Strip */}
+        <section id="architecture" className="mt-16 rounded-3xl border bg-card p-7 shadow-xs">
+          <div className="flex flex-wrap items-start justify-between gap-6">
+            <div className="max-w-xl">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <Cpu className="size-4 text-primary" />
+                Production Infrastructure Stack
+              </div>
+              <h3 className="mt-1.5 font-display text-xl font-medium text-foreground">
+                Deployed for Live Multi-Agent Governance &amp; Full-Stack Reliability
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                React Control Tower hosted on Vercel paired with Fastify 5 on Render, dual-driver PostgreSQL (Supabase) +
+                SQLite WAL persistence, real-time Groq inference, and serialized audit-chain locking.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-1.5">
+                {TECH_STACK.map((tech) => (
+                  <span key={tech} className="mono rounded-full border bg-secondary/50 px-2.5 py-1 text-[11px]">
+                    {tech}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col items-start gap-3 sm:items-end">
+              <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5">
+                  <Database className="size-3.5 text-[var(--risk-ok)]" /> Supabase Postgres
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Radio className="size-3.5 text-[var(--risk-low)]" /> Live SSE Streams
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="size-3.5 text-[var(--risk-ok)]" /> Zero-Trust RBAC
+                </span>
               </div>
               <PillButton onClick={isAuthenticated ? onEnterControlTower : onEnterLogin}>
-                {isAuthenticated ? "Go to Dashboard" : "Sign In Now"} <ArrowRight className="size-4" />
+                {isAuthenticated ? "Open Control Tower Dashboard" : "Sign In Now"} <ArrowRight className="size-4" />
               </PillButton>
             </div>
           </div>
         </section>
       </main>
+
+      {/* Clean Editorial Footer */}
+      <footer className="relative z-10 border-t bg-card/50">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-xs text-muted-foreground sm:px-6">
+          <div className="flex items-center gap-3">
+            <span className="font-display font-semibold text-foreground">AgentProof</span>
+            <span>Agent Control Tower — Multi-Agent Orchestration, Observability &amp; Governance</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-5">
+            <a href="#guardrail-demo" className="hover:text-foreground transition-colors">
+              Guardrail Demo
+            </a>
+            <a href="#pipeline" className="hover:text-foreground transition-colors">
+              5-Stage Pipeline
+            </a>
+            <a href="#capabilities" className="hover:text-foreground transition-colors">
+              9 Modules
+            </a>
+            <a href="#security" className="hover:text-foreground transition-colors">
+              NIST PQC Ledger
+            </a>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
