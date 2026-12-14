@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, Lock, ShieldCheck, UserPlus } from "lucide-react";
 import { BrandLogo, PillButton } from "@/components/ap/Kit";
 import { authApi, type AuthResponse } from "@/services/api";
@@ -24,17 +24,23 @@ const SECURITY_PILLARS = [
 ];
 
 export function LoginPage({
+  initialMode = "login",
   onAuthenticated,
   onBackHome,
   canGoForward = false,
   onForward,
 }: {
+  initialMode?: "login" | "register";
   onAuthenticated: (auth: AuthResponse) => void;
   onBackHome?: () => void;
   canGoForward?: boolean;
   onForward?: () => void;
 }) {
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register">(initialMode);
+  useEffect(() => {
+    setMode(initialMode);
+    setError(null);
+  }, [initialMode]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

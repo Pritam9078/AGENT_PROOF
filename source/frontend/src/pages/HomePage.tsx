@@ -212,6 +212,7 @@ export function HomePage({
   onBack,
   onForward,
   onEnterLogin,
+  onEnterRegister,
   onEnterControlTower,
   onNavigateModule,
 }: {
@@ -222,6 +223,7 @@ export function HomePage({
   onBack?: () => void;
   onForward?: () => void;
   onEnterLogin: () => void;
+  onEnterRegister?: () => void;
   onEnterControlTower: () => void;
   onNavigateModule?: (key: NavKey) => void;
 }) {
@@ -312,8 +314,8 @@ export function HomePage({
                 <PillButton variant="outline" size="sm" onClick={onEnterLogin}>
                   <KeyRound className="size-3.5" /> Sign In
                 </PillButton>
-                <PillButton size="sm" className="hidden sm:inline-flex" onClick={onEnterLogin}>
-                  Launch Control Tower <ArrowRight className="size-3.5" />
+                <PillButton size="sm" className="hidden sm:inline-flex" onClick={onEnterRegister ?? onEnterLogin}>
+                  Create Account <ArrowRight className="size-3.5" />
                 </PillButton>
               </>
             )}
@@ -390,7 +392,7 @@ export function HomePage({
                   else onEnterLogin();
                 }}
               >
-                {isAuthenticated ? "Open Control Tower" : "Launch Control Tower"} <ArrowRight className="size-4" />
+                {isAuthenticated ? "Open Control Tower" : "Sign In to Control Tower"} <ArrowRight className="size-4" />
               </PillButton>
             </div>
           </nav>

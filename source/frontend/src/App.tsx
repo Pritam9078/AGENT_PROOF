@@ -1,7 +1,9 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { Toaster, toast } from "sonner";
 import { ControlTowerLayout, type NavKey } from "@/layouts/ControlTowerLayout";
 import { LoadingState } from "@/components/ap/Kit";
+import { HomePage } from "@/pages/HomePage";
+import { LoginPage } from "@/pages/LoginPage";
 import {
   apiHealth,
   apiRequest,
@@ -16,20 +18,36 @@ import {
 } from "@/services/api";
 import type { ApprovalItem, Workspace } from "@/types";
 
-const HomePage = lazy(() => import("@/pages/HomePage").then((m) => ({ default: m.HomePage })));
-const LoginPage = lazy(() => import("@/pages/LoginPage").then((m) => ({ default: m.LoginPage })));
-const OverviewPage = lazy(() => import("@/pages/OverviewPage").then((m) => ({ default: m.OverviewPage })));
-const AgentsPage = lazy(() => import("@/pages/AgentsPage").then((m) => ({ default: m.AgentsPage })));
-const WorkflowsPage = lazy(() => import("@/pages/WorkflowsPage").then((m) => ({ default: m.WorkflowsPage })));
-const ObservabilityPage = lazy(() => import("@/pages/ObservabilityPage").then((m) => ({ default: m.ObservabilityPage })));
-const GovernancePage = lazy(() => import("@/pages/GovernancePage").then((m) => ({ default: m.GovernancePage })));
-const ApprovalsPage = lazy(() => import("@/pages/ApprovalsPage").then((m) => ({ default: m.ApprovalsPage })));
-const AnalyticsPage = lazy(() => import("@/pages/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })));
-const EvalsPage = lazy(() => import("@/pages/EvalsPage").then((m) => ({ default: m.EvalsPage })));
-const AdminPage = lazy(() => import("@/pages/AdminPage").then((m) => ({ default: m.AdminPage })));
-const SettingsPage = lazy(() => import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+function lazyWithRetry<T extends ComponentType<any>>(importer: () => Promise<{ default: T }>) {
+  return lazy(async () => {
+    const retryKey = "ap_chunk_retry_done";
+    try {
+      const mod = await importer();
+      sessionStorage.removeItem(retryKey);
+      return mod;
+    } catch (err) {
+      if (!sessionStorage.getItem(retryKey)) {
+        sessionStorage.setItem(retryKey, "1");
+        window.location.reload();
+        return new Promise<{ default: T }>(() => {});
+      }
+      throw err;
+    }
+  });
+}
 
-type ViewMode = "home" | "login" | "tower";
+const OverviewPage = lazyWithRetry(() => import("@/pages/OverviewPage").then((m) => ({ default: m.OverviewPage })));
+const AgentsPage = lazyWithRetry(() => import("@/pages/AgentsPage").then((m) => ({ default: m.AgentsPage })));
+const WorkflowsPage = lazyWithRetry(() => import("@/pages/WorkflowsPage").then((m) => ({ default: m.WorkflowsPage })));
+const ObservabilityPage = lazyWithRetry(() => import("@/pages/ObservabilityPage").then((m) => ({ default: m.ObservabilityPage })));
+const GovernancePage = lazyWithRetry(() => import("@/pages/GovernancePage").then((m) => ({ default: m.GovernancePage })));
+const ApprovalsPage = lazyWithRetry(() => import("@/pages/ApprovalsPage").then((m) => ({ default: m.ApprovalsPage })));
+const AnalyticsPage = lazyWithRetry(() => import("@/pages/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })));
+const EvalsPage = lazyWithRetry(() => import("@/pages/EvalsPage").then((m) => ({ default: m.EvalsPage })));
+const AdminPage = lazyWithRetry(() => import("@/pages/AdminPage").then((m) => ({ default: m.AdminPage })));
+const SettingsPage = lazyWithRetry(() => import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+
+type ViewMode = "home" | "login" | "register" | "tower";
 
 const VALID_NAV_KEYS: NavKey[] = [
   "overview",
@@ -48,6 +66,7 @@ function parseRoute(pathname: string): { viewMode: ViewMode; nav: NavKey } {
   const seg = pathname.replace(/^\/+|\/+$/g, "").toLowerCase();
   if (!seg || seg === "home") return { viewMode: "home", nav: "overview" };
   if (seg === "login") return { viewMode: "login", nav: "overview" };
+  if (seg === "register") return { viewMode: "register", nav: "overview" };
   if (VALID_NAV_KEYS.includes(seg as NavKey)) {
     return { viewMode: "tower", nav: seg as NavKey };
   }
@@ -57,6 +76,7 @@ function parseRoute(pathname: string): { viewMode: ViewMode; nav: NavKey } {
 function routeToPath(viewMode: ViewMode, nav: NavKey): string {
   if (viewMode === "home") return "/";
   if (viewMode === "login") return "/login";
+  if (viewMode === "register") return "/register";
   return `/${nav}`;
 }
 
@@ -127,7 +147,7 @@ export function App() {
 
       if (!user && targetMode === "tower") {
         targetMode = "login";
-      } else if (user && targetMode === "login") {
+      } else if (user && (targetMode === "login" || targetMode === "register")) {
         targetMode = "tower";
         targetNav = "overview";
       } else if (targetNav === "admin" && user?.role !== "admin") {
@@ -172,7 +192,7 @@ export function App() {
           const safeNav =
             initialRoute.nav === "admin" && res.user.role !== "admin" ? "overview" : initialRoute.nav;
           navigateTo("tower", safeNav, true);
-        } else if (initialRoute.viewMode === "login") {
+        } else if (initialRoute.viewMode === "login" || initialRoute.viewMode === "register") {
           navigateTo("tower", "overview", true);
         } else {
           // Opened at `/` while signed in -> push `/overview` so Back returns smoothly to `/`!
@@ -268,7 +288,7 @@ export function App() {
 
   if (viewMode === "home") {
     return (
-      <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">Loading AgentProof…</div>}>
+      <>
         <Toaster position="bottom-right" richColors />
         <HomePage
           isAuthenticated={Boolean(authUser)}
@@ -278,24 +298,26 @@ export function App() {
           onBack={handleBack}
           onForward={handleForward}
           onEnterLogin={() => navigateTo("login")}
+          onEnterRegister={() => navigateTo("register")}
           onEnterControlTower={() => navigateTo(authUser ? "tower" : "login", "overview")}
           onNavigateModule={(k) => navigateTo(authUser ? "tower" : "login", k)}
         />
-      </Suspense>
+      </>
     );
   }
 
-  if (!authUser || viewMode === "login") {
+  if (!authUser || viewMode === "login" || viewMode === "register") {
     return (
-      <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">Loading Sign In…</div>}>
+      <>
         <Toaster position="bottom-right" richColors />
         <LoginPage
+          initialMode={viewMode === "register" ? "register" : "login"}
           onAuthenticated={handleAuthenticated}
           onBackHome={() => navigateTo("home")}
           canGoForward={canGoForward}
           onForward={handleForward}
         />
-      </Suspense>
+      </>
     );
   }
 
