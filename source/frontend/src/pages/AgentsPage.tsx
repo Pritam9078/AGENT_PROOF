@@ -292,11 +292,12 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
                 onChange={(e) => setModelName(e.target.value)}
                 className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
               >
+                <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile (Groq)</option>
+                <option value="llama-3.1-8b-instant">llama-3.1-8b-instant (Groq)</option>
                 <option value="gpt-4o-mini">gpt-4o-mini</option>
                 <option value="gpt-4o">gpt-4o</option>
                 <option value="claude-3-5-sonnet">claude-3-5-sonnet</option>
                 <option value="gemini-2.5-flash">gemini-2.5-flash</option>
-                <option value="llama-3.3-70b">llama-3.3-70b</option>
               </select>
             </div>
             <div>
@@ -410,6 +411,8 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
                   onChange={(e) => setNewModel(e.target.value)}
                   className="h-9 rounded-xl border bg-background px-3 text-xs"
                 >
+                  <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile (Groq)</option>
+                  <option value="llama-3.1-8b-instant">llama-3.1-8b-instant (Groq)</option>
                   <option value="gpt-4o-mini">gpt-4o-mini</option>
                   <option value="gpt-4o">gpt-4o</option>
                   <option value="claude-3-5-sonnet">claude-3-5-sonnet</option>

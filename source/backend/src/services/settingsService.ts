@@ -33,7 +33,8 @@ export function getSettings(workspaceId: string) {
           notifyOnApproval: Boolean(settings.notify_on_approval),
           retentionDays: settings.retention_days,
           updatedAt: settings.updated_at,
-          liveApiKeyConfigured: Boolean(env.LLM_API_KEY),
+          liveApiKeyConfigured: Boolean(env.GROQ_API_KEY || env.LLM_API_KEY),
+          groqKeyConfigured: Boolean(env.GROQ_API_KEY),
         }
       : null,
     users,
@@ -46,7 +47,7 @@ export function updateSettings(
   input: {
     workspaceName?: string;
     environment?: string;
-    providerMode?: "simulator" | "openai_compat";
+    providerMode?: "simulator" | "groq" | "openai_compat";
     defaultModel?: string;
     apiEndpoint?: string;
     hitlAutoEscalate?: boolean;

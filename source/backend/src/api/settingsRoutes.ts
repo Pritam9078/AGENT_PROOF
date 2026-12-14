@@ -23,7 +23,7 @@ export async function settingsRoutes(app: FastifyInstance) {
       .object({
         workspaceName: z.string().trim().min(2).max(100).optional(),
         environment: z.enum(["production", "staging", "development"]).optional(),
-        providerMode: z.enum(["simulator", "openai_compat"]).optional(),
+        providerMode: z.enum(["simulator", "groq", "openai_compat"]).optional(),
         defaultModel: z.string().trim().min(2).max(80).optional(),
         apiEndpoint: z.string().url().optional(),
         hitlAutoEscalate: z.boolean().optional(),

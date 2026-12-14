@@ -18,10 +18,10 @@ export interface WorkflowNodeDef {
   simulateFailure?: boolean;
 }
 
-function getWorkspaceProviderMode(workspaceId: string): string {
+function getWorkspaceProviderConfig(workspaceId: string): { mode: string; endpoint?: string } {
   const db = getDb();
-  const s = db.prepare(`SELECT provider_mode FROM workspace_settings WHERE workspace_id = ?`).get(workspaceId);
-  return s?.provider_mode ?? "simulator";
+  const s = db.prepare(`SELECT provider_mode, api_endpoint FROM workspace_settings WHERE workspace_id = ?`).get(workspaceId);
+  return { mode: s?.provider_mode ?? "simulator", endpoint: s?.api_endpoint };
 }
 
 function updateAgentStats(agentId: string, latencyMs: number, succeeded: boolean): void {
@@ -210,9 +210,9 @@ async function executeSingleStep(params: {
     return { status: "awaiting_approval", outputText: "", tokens: 0, cost: 0, latency: 18 };
   }
 
-  // Execute via ModelProvider (simulator or openai_compat)
-  const providerMode = getWorkspaceProviderMode(workspaceId);
-  const provider = resolveModelProvider(providerMode);
+  // Execute via ModelProvider (simulator, groq, or openai_compat)
+  const providerCfg = getWorkspaceProviderConfig(workspaceId);
+  const provider = resolveModelProvider(providerCfg.mode, providerCfg.endpoint);
   const inputPayload = JSON.parse(step.input_payload || "{}");
   const forceFailure = forceFailOverride ?? Boolean(inputPayload.simulateFailure);
 
@@ -414,7 +414,7 @@ async function drivePendingGroups(params: {
         totalTokens,
         costUsd: totalCost,
         latencyMs: totalLatency,
-        runtimeMode: getWorkspaceProviderMode(params.workspaceId),
+        runtimeMode: getWorkspaceProviderConfig(params.workspaceId).mode,
       });
       return;
     }
@@ -434,7 +434,7 @@ async function drivePendingGroups(params: {
         totalTokens,
         costUsd: totalCost,
         latencyMs: totalLatency,
-        runtimeMode: getWorkspaceProviderMode(params.workspaceId),
+        runtimeMode: getWorkspaceProviderConfig(params.workspaceId).mode,
       });
       return;
     }
@@ -457,7 +457,7 @@ async function drivePendingGroups(params: {
     totalTokens,
     costUsd: totalCost,
     latencyMs: totalLatency,
-    runtimeMode: getWorkspaceProviderMode(params.workspaceId),
+    runtimeMode: getWorkspaceProviderConfig(params.workspaceId).mode,
   });
 
   appendAuditEvent({
@@ -489,7 +489,7 @@ export async function startWorkflowExecution(params: {
   const runId = newId("run");
   const traceId = newTraceId();
   const startedAt = nowIso();
-  const providerMode = getWorkspaceProviderMode(params.workspaceId);
+  const providerMode = getWorkspaceProviderConfig(params.workspaceId).mode;
 
   db.prepare(
     `INSERT INTO workflow_runs (id, workspace_id, workflow_id, workflow_name, trace_id, trigger_source, input_summary, status, total_tokens, estimated_cost, duration_ms, started_at)

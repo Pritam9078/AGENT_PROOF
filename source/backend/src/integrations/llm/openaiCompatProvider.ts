@@ -1,19 +1,36 @@
-import type { AgentTaskInput, AgentTaskOutput, ModelProvider } from "./types.js";
+import type { AgentTaskInput, AgentTaskOutput, ModelProvider, RuntimeProviderMode } from "./types.js";
+
+const GROQ_MODEL_ALIASES: Record<string, string> = {
+  "gpt-4o-mini": "llama-3.1-8b-instant",
+  "gemini-2.5-flash": "llama-3.1-8b-instant",
+  "gpt-4o": "llama-3.3-70b-versatile",
+  "claude-3-5-sonnet": "llama-3.3-70b-versatile",
+  "llama-3.3-70b": "llama-3.3-70b-versatile",
+};
+
+export function resolveModelForEndpoint(modelName: string, baseUrl: string, mode: "groq" | "openai_compat"): string {
+  if (mode === "groq" || baseUrl.includes("groq.com")) {
+    return GROQ_MODEL_ALIASES[modelName] ?? modelName;
+  }
+  return modelName;
+}
 
 export class OpenAICompatProvider implements ModelProvider {
-  readonly mode = "openai_compat" as const;
+  readonly mode: RuntimeProviderMode;
   private readonly apiKey: string;
   private readonly baseUrl: string;
 
-  constructor(apiKey: string, baseUrl: string) {
+  constructor(apiKey: string, baseUrl: string, mode: "groq" | "openai_compat" = "openai_compat") {
     this.apiKey = apiKey;
     this.baseUrl = baseUrl.replace(/\/+$/, "");
+    this.mode = mode;
   }
 
   async executeTask(input: AgentTaskInput): Promise<AgentTaskOutput> {
     if (!this.apiKey) {
-      throw new Error("Live provider selected but LLM_API_KEY is not configured.");
+      throw new Error(`Live provider (${this.mode}) selected but API key is not configured.`);
     }
+    const targetModel = resolveModelForEndpoint(input.modelName, this.baseUrl, this.mode === "groq" ? "groq" : "openai_compat");
     const start = Date.now();
     const res = await fetch(`${this.baseUrl}/chat/completions`, {
       method: "POST",
@@ -22,11 +39,11 @@ export class OpenAICompatProvider implements ModelProvider {
         Authorization: `Bearer ${this.apiKey}`,
       },
       body: JSON.stringify({
-        model: input.modelName,
+        model: targetModel,
         messages: [
           {
             role: "system",
-            content: `You are ${input.agentName} (${input.roleTitle}) operating inside AgentProof Control Tower. Return a concise operational summary for tool "${input.toolName}".`,
+            content: `You are ${input.agentName} (${input.roleTitle}) operating inside AgentProof Control Tower. Return a concise, factual operational summary for tool "${input.toolName}".`,
           },
           {
             role: "user",
@@ -39,7 +56,7 @@ export class OpenAICompatProvider implements ModelProvider {
 
     if (!res.ok) {
       const txt = await res.text();
-      throw new Error(`Provider HTTP ${res.status}: ${txt.slice(0, 180)}`);
+      throw new Error(`Provider (${this.mode}) HTTP ${res.status}: ${txt.slice(0, 180)}`);
     }
 
     const data: any = await res.json();
@@ -47,15 +64,16 @@ export class OpenAICompatProvider implements ModelProvider {
     const tokensIn = Number(data?.usage?.prompt_tokens ?? 300);
     const tokensOut = Number(data?.usage?.completion_tokens ?? 150);
     const content = String(data?.choices?.[0]?.message?.content ?? "Completed task.");
-    const costUsd = Number((((tokensIn + tokensOut) / 1000) * 0.0005).toFixed(5));
+    const costUsd = Number((((tokensIn + tokensOut) / 1000) * 0.00025).toFixed(5));
 
     return {
-      runtimeMode: "openai_compat",
+      runtimeMode: this.mode,
       summary: content.slice(0, 260),
       structuredResult: {
         simulated: false,
-        provider: "openai_compat",
-        model: input.modelName,
+        provider: this.mode,
+        requestedModel: input.modelName,
+        resolvedModel: targetModel,
         tool: input.toolName,
         response: content,
       },

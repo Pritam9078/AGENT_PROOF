@@ -145,7 +145,11 @@ export function ControlTowerLayout({
           </div>
           <div className="mt-1 flex items-center gap-2 text-xs font-medium text-foreground">
             <span className="size-2 rounded-full bg-[var(--risk-ok)]" />
-            {runtimeMode === "openai_compat" ? "Live LLM Provider" : "Deterministic Simulator"}
+            {runtimeMode === "groq"
+              ? "Groq Live LLM"
+              : runtimeMode === "openai_compat"
+                ? "Live LLM Provider"
+                : "Deterministic Simulator"}
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">
             Governance & audit chain run deterministically regardless of model mode.
@@ -209,7 +213,11 @@ export function ControlTowerLayout({
             <div className="flex flex-wrap items-center gap-2">
               <span className="hidden items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-xs font-medium text-muted-foreground sm:inline-flex">
                 <span className="size-1.5 rounded-full bg-[var(--risk-low)]" />
-                {runtimeMode === "openai_compat" ? "Live Provider Mode" : "Simulation Runtime"}
+                {runtimeMode === "groq"
+                  ? "Groq Live Runtime"
+                  : runtimeMode === "openai_compat"
+                    ? "Live Provider Mode"
+                    : "Simulation Runtime"}
               </span>
 
               {pendingApprovalsCount > 0 && (

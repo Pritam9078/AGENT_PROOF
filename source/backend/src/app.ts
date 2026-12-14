@@ -2,7 +2,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import { ZodError } from "zod";
-import { CORS_ORIGINS, env } from "./config/env.js";
+import { CORS_ORIGINS, effectiveProviderMode, env } from "./config/env.js";
 import { AppError } from "./core/errors.js";
 import { attachActorContext } from "./api/authMiddleware.js";
 import { overviewRoutes } from "./api/overviewRoutes.js";
@@ -45,7 +45,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   app.get("/api/health", async () => ({
     status: "ok",
     service: "agentproof-control-tower",
-    runtimeMode: env.LLM_PROVIDER === "openai_compat" && env.LLM_API_KEY ? "openai_compat" : "simulator",
+    runtimeMode: effectiveProviderMode(),
   }));
 
   app.setErrorHandler((err: any, request, reply) => {

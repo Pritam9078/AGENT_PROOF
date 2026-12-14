@@ -17,7 +17,7 @@ import type { RoleName } from "@/types";
 interface SettingsResponse {
   workspace: { id: string; name: string; slug: string; environment: string };
   settings: {
-    providerMode: "simulator" | "openai_compat";
+    providerMode: "simulator" | "groq" | "openai_compat";
     defaultModel: string;
     apiEndpoint: string;
     hitlAutoEscalate: boolean;
@@ -26,6 +26,7 @@ interface SettingsResponse {
     notifyOnApproval: boolean;
     retentionDays: number;
     liveApiKeyConfigured: boolean;
+    groqKeyConfigured?: boolean;
   };
   users: Array<{
     id: string;
@@ -49,7 +50,7 @@ export function SettingsPage({
 
   const [wsName, setWsName] = useState("");
   const [envName, setEnvName] = useState("production");
-  const [providerMode, setProviderMode] = useState<"simulator" | "openai_compat">("simulator");
+  const [providerMode, setProviderMode] = useState<"simulator" | "groq" | "openai_compat">("simulator");
   const [defaultModel, setDefaultModel] = useState("gpt-4o-mini");
   const [apiEndpoint, setApiEndpoint] = useState("https://api.openai.com/v1");
   const [retentionDays, setRetentionDays] = useState("90");
@@ -226,16 +227,18 @@ export function SettingsPage({
         </div>
 
         <div className="rounded-3xl border bg-card p-6 shadow-xs space-y-4">
-          <SectionHeading title="Model Providers & Runtime Mode" description="Switch between Deterministic Simulator and Live LLM endpoint" />
+          <SectionHeading title="Model Providers & Runtime Mode" description="Switch between Deterministic Simulator, Groq Cloud, and OpenAI-Compatible endpoint" />
           <div className="rounded-2xl border bg-secondary/45 p-3 text-xs">
             <div className="flex items-center justify-between">
-              <span className="font-medium text-foreground">Environment API Key (`LLM_API_KEY`)</span>
+              <span className="font-medium text-foreground">Environment Key (`GROQ_API_KEY` / `LLM_API_KEY`)</span>
               <StatusBadge status={data.settings?.liveApiKeyConfigured ? "active" : "offline"} />
             </div>
             <p className="mt-1 text-muted-foreground">
               {data.settings?.liveApiKeyConfigured
-                ? "Live LLM credentials detected in backend environment."
-                : "No LLM_API_KEY set in environment — simulator mode runs deterministically with zero external calls."}
+                ? data.settings?.groqKeyConfigured
+                  ? "GROQ_API_KEY detected in backend environment — Groq Live mode ready."
+                  : "Live LLM credentials detected in backend environment."
+                : "No GROQ_API_KEY or LLM_API_KEY set — simulator mode runs deterministically with zero external calls."}
             </p>
           </div>
 
@@ -243,11 +246,19 @@ export function SettingsPage({
             <label className="text-xs font-medium text-muted-foreground">Execution Runtime Mode</label>
             <select
               value={providerMode}
-              onChange={(e) => setProviderMode(e.target.value as any)}
+              onChange={(e) => {
+                const next = e.target.value as "simulator" | "groq" | "openai_compat";
+                setProviderMode(next);
+                if (next === "groq") {
+                  setApiEndpoint("https://api.groq.com/openai/v1");
+                  if (defaultModel === "gpt-4o-mini") setDefaultModel("llama-3.3-70b-versatile");
+                }
+              }}
               className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
             >
               <option value="simulator">Deterministic Simulator (Built-in)</option>
-              <option value="openai_compat">OpenAI-Compatible Live Provider (Requires LLM_API_KEY)</option>
+              <option value="groq">Groq Cloud (Llama 3.3 / 3.1 — Fast & Free Tier)</option>
+              <option value="openai_compat">OpenAI-Compatible Live Provider</option>
             </select>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">

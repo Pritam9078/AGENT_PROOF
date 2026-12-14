@@ -1,3 +1,5 @@
+export type RuntimeProviderMode = "simulator" | "groq" | "openai_compat";
+
 export interface AgentTaskInput {
   agentName: string;
   roleTitle: string;
@@ -10,7 +12,7 @@ export interface AgentTaskInput {
 }
 
 export interface AgentTaskOutput {
-  runtimeMode: "simulator" | "openai_compat";
+  runtimeMode: RuntimeProviderMode;
   summary: string;
   structuredResult: Record<string, unknown>;
   tokensIn: number;
@@ -20,6 +22,6 @@ export interface AgentTaskOutput {
 }
 
 export interface ModelProvider {
-  readonly mode: "simulator" | "openai_compat";
+  readonly mode: RuntimeProviderMode;
   executeTask(input: AgentTaskInput): Promise<AgentTaskOutput>;
 }

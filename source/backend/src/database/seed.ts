@@ -1,6 +1,7 @@
 import { getDb, type Db } from "./client.js";
 import { hoursAgoIso, minutesAgoIso } from "../core/time.js";
 import { appendAuditEvent } from "../services/governanceService.js";
+import { effectiveProviderMode, env } from "../config/env.js";
 
 export function seedDatabase(dbInstance?: Db): void {
   const db = dbInstance ?? getDb();
@@ -29,12 +30,15 @@ export function seedDatabase(dbInstance?: Db): void {
     tOld,
   );
 
-  // 2. Settings
+  // 2. Settings (respects GROQ_API_KEY / LLM_PROVIDER if set in deployment env)
+  const initialMode = effectiveProviderMode();
+  const initialEndpoint = initialMode === "groq" ? "https://api.groq.com/openai/v1" : env.LLM_BASE_URL;
+  const initialModel = initialMode === "groq" ? "llama-3.3-70b-versatile" : env.LLM_DEFAULT_MODEL;
   for (const ws of [ws1, ws2]) {
     db.prepare(
       `INSERT INTO workspace_settings (workspace_id, provider_mode, default_model, api_endpoint, hitl_auto_escalate, notify_on_failure, notify_on_policy_hit, notify_on_approval, retention_days, updated_at)
-       VALUES (?, 'simulator', 'gpt-4o-mini', 'https://api.openai.com/v1', 1, 1, 1, 1, 90, ?)`,
-    ).run(ws, tRecent);
+       VALUES (?, ?, ?, ?, 1, 1, 1, 1, 90, ?)`,
+    ).run(ws, initialMode, initialModel, initialEndpoint, tRecent);
   }
 
   // 3. Users & Roles

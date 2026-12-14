@@ -10,11 +10,19 @@ const EnvSchema = z.object({
   CORS_ORIGINS: z.string().default("http://localhost:5173,http://127.0.0.1:5173"),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
   RATE_LIMIT_WINDOW: z.string().default("1 minute"),
-  LLM_PROVIDER: z.enum(["simulator", "openai_compat"]).default("simulator"),
+  LLM_PROVIDER: z.enum(["simulator", "groq", "openai_compat"]).optional(),
+  GROQ_API_KEY: z.string().optional().default(""),
   LLM_API_KEY: z.string().optional().default(""),
   LLM_BASE_URL: z.string().default("https://api.openai.com/v1"),
-  LLM_DEFAULT_MODEL: z.string().default("gpt-4o-mini"),
+  LLM_DEFAULT_MODEL: z.string().default("llama-3.3-70b-versatile"),
 });
 
 export const env = EnvSchema.parse(process.env);
 export const CORS_ORIGINS = env.CORS_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
+
+export function effectiveProviderMode(): "simulator" | "groq" | "openai_compat" {
+  if (env.LLM_PROVIDER) return env.LLM_PROVIDER;
+  if (env.GROQ_API_KEY) return "groq";
+  if (env.LLM_API_KEY) return env.LLM_BASE_URL.includes("groq.com") ? "groq" : "openai_compat";
+  return "simulator";
+}
