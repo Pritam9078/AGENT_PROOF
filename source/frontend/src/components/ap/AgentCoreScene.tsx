@@ -1,66 +1,126 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 
-function createSkyEnvCanvas(): HTMLCanvasElement {
+function createStudioEnvCanvas(): HTMLCanvasElement {
   const c = document.createElement("canvas");
   c.width = 1024;
   c.height = 512;
   const g = c.getContext("2d")!;
+
   const grad = g.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0, "#f2f6ff");
-  grad.addColorStop(0.42, "#b5c9f8");
-  grad.addColorStop(0.54, "#131724");
-  grad.addColorStop(0.68, "#d4cdfa");
-  grad.addColorStop(1, "#9cb4ee");
+  grad.addColorStop(0, "#ffffff");
+  grad.addColorStop(0.28, "#dde7ff");
+  grad.addColorStop(0.5, "#9bb3f9");
+  grad.addColorStop(0.56, "#161b2e");
+  grad.addColorStop(0.75, "#e3dcff");
+  grad.addColorStop(1, "#b4c6f7");
   g.fillStyle = grad;
   g.fillRect(0, 0, 1024, 512);
 
-  g.fillStyle = "rgba(255,255,255,0.92)";
-  g.fillRect(100, 70, 240, 52);
-  g.fillRect(580, 55, 280, 48);
-  g.fillRect(830, 115, 130, 74);
+  // Soft studio softbox highlights for crisp metallic & glass reflections
+  g.fillStyle = "rgba(255,255,255,0.95)";
+  g.fillRect(80, 48, 300, 72);
+  g.fillRect(600, 40, 320, 64);
+  g.fillStyle = "rgba(220,230,255,0.85)";
+  g.fillRect(420, 130, 180, 50);
 
-  g.fillStyle = "#0b0e18";
-  g.fillRect(390, 165, 110, 145);
+  g.fillStyle = "#0e1222";
+  g.fillRect(220, 270, 200, 110);
+  g.fillRect(680, 260, 180, 120);
   return c;
 }
 
-function createAgentProofCrestTexture(): THREE.CanvasTexture {
+function createRadarPedestalTexture(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 512;
+  const g = c.getContext("2d")!;
+
+  const grad = g.createRadialGradient(256, 256, 18, 256, 256, 252);
+  grad.addColorStop(0, "rgba(124, 152, 245, 0.42)");
+  grad.addColorStop(0.42, "rgba(167, 150, 248, 0.24)");
+  grad.addColorStop(0.78, "rgba(207, 224, 251, 0.12)");
+  grad.addColorStop(1, "rgba(207, 224, 251, 0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 512, 512);
+
+  // Precision concentric telemetry graduation ticks
+  [132, 182, 228].forEach((r, idx) => {
+    g.strokeStyle = idx === 1 ? "rgba(120, 146, 242, 0.36)" : "rgba(148, 163, 214, 0.25)";
+    g.lineWidth = idx === 1 ? 2 : 1.25;
+    g.beginPath();
+    g.arc(256, 256, r, 0, Math.PI * 2);
+    g.stroke();
+  });
+
+  g.strokeStyle = "rgba(116, 144, 242, 0.35)";
+  g.lineWidth = 2;
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * Math.PI * 2;
+    const inner = i % 3 === 0 ? 172 : 178;
+    const outer = 186;
+    g.beginPath();
+    g.moveTo(256 + Math.cos(a) * inner, 256 + Math.sin(a) * inner);
+    g.lineTo(256 + Math.cos(a) * outer, 256 + Math.sin(a) * outer);
+    g.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createShieldCrestTexture(): THREE.CanvasTexture {
   const c = document.createElement("canvas");
   c.width = 256;
   c.height = 256;
   const g = c.getContext("2d")!;
-  const rad = g.createLinearGradient(0, 0, 256, 256);
-  rad.addColorStop(0, "#839ef5");
-  rad.addColorStop(0.55, "#8da6f4");
-  rad.addColorStop(1, "#a99af6");
-  g.fillStyle = rad;
+
+  const grad = g.createLinearGradient(0, 0, 256, 256);
+  grad.addColorStop(0, "#101629");
+  grad.addColorStop(0.55, "#1f2a4d");
+  grad.addColorStop(1, "#3b4988");
+  g.fillStyle = grad;
   g.fillRect(0, 0, 256, 256);
 
-  // AgentProof 'A' orchestration triad + proof checkmark
-  g.strokeStyle = "rgba(255,255,255,0.95)";
-  g.lineWidth = 12;
+  // Subtle hex grid lines
+  g.strokeStyle = "rgba(141, 166, 244, 0.22)";
+  g.lineWidth = 2;
+  g.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
+    const x = 128 + Math.cos(a) * 96;
+    const y = 128 + Math.sin(a) * 96;
+    if (i === 0) g.moveTo(x, y);
+    else g.lineTo(x, y);
+  }
+  g.closePath();
+  g.stroke();
+
+  // AgentProof Triad + Proof Checkmark
+  g.strokeStyle = "#ffffff";
+  g.lineWidth = 13;
   g.lineCap = "round";
   g.lineJoin = "round";
   g.beginPath();
-  g.moveTo(128, 66);
-  g.lineTo(80, 178);
-  g.moveTo(128, 66);
-  g.lineTo(176, 178);
+  g.moveTo(128, 62);
+  g.lineTo(78, 180);
+  g.moveTo(128, 62);
+  g.lineTo(178, 180);
   g.stroke();
 
-  g.strokeStyle = "#eaf0ff";
+  g.strokeStyle = "#93b4ff";
   g.lineWidth = 12;
   g.beginPath();
   g.moveTo(96, 138);
-  g.lineTo(120, 160);
-  g.lineTo(164, 120);
+  g.lineTo(120, 162);
+  g.lineTo(166, 118);
   g.stroke();
 
   [
-    [128, 66, 15],
-    [80, 178, 12],
-    [176, 178, 12],
+    [128, 62, 14],
+    [78, 180, 11],
+    [178, 180, 11],
   ].forEach(([cx, cy, r]) => {
     g.fillStyle = "#ffffff";
     g.beginPath();
@@ -73,28 +133,12 @@ function createAgentProofCrestTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function createPedestalGlowTexture(): THREE.CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 512;
-  const g = c.getContext("2d")!;
-  const grad = g.createRadialGradient(256, 256, 14, 256, 256, 256);
-  grad.addColorStop(0, "rgba(141, 166, 244, 0.72)");
-  grad.addColorStop(0.45, "rgba(169, 154, 246, 0.45)");
-  grad.addColorStop(0.8, "rgba(207, 224, 251, 0.25)");
-  grad.addColorStop(1, "rgba(207, 224, 251, 0)");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 512, 512);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
 /**
- * Free-floating transparent Three.js 3D scene for AgentProof:
- * An obsidian faceted AI core guarded by a counter-rotating wireframe polyhedral
- * governance cage, gyroscopic orbital rings with 4 autonomous agent nodes, and a
- * floating cryptographic shield crystal above.
+ * Interactive AgentProof 3D Control Tower Prism:
+ * - Sculpted multi-layer obsidian-titanium octahedron prism inside a frosted crystal governance lattice
+ * - 3 precision counter-rotating gyroscopic telemetry rings
+ * - 4 orbiting autonomous agent satellite nodes connected by animated verification pulses
+ * - Rotating radar graduation pedestal & faceted hexagonal Sovereign Proof Emblem
  */
 export function AgentCoreScene({ className = "" }: { className?: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -106,7 +150,7 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     } catch {
       setWebglFallback(true);
       return;
@@ -115,164 +159,276 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.domElement.style.cssText = "width:100%;height:100%;display:block;";
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.domElement.style.cssText = "width:100%;height:100%;display:block;cursor:grab;";
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-    camera.position.set(0, 1.55, 7.6);
-    camera.lookAt(0, 0.45, 0);
+    const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
+    camera.position.set(0, 1.35, 7.8);
+    camera.lookAt(0, 0.22, 0);
 
-    const envTex = new THREE.CanvasTexture(createSkyEnvCanvas());
+    const envTex = new THREE.CanvasTexture(createStudioEnvCanvas());
     envTex.mapping = THREE.EquirectangularReflectionMapping;
     envTex.colorSpace = THREE.SRGBColorSpace;
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTarget = pmrem.fromEquirectangular(envTex);
     scene.environment = envTarget.texture;
 
-    scene.add(new THREE.AmbientLight(0xedf2ff, 1.5));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.0);
-    keyLight.position.set(-4, 7, 5);
+    scene.add(new THREE.AmbientLight(0xf3f6ff, 1.4));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
+    keyLight.position.set(-4, 7, 6);
     scene.add(keyLight);
-    const rimLight = new THREE.DirectionalLight(0xa99af6, 1.1);
-    rimLight.position.set(5, -1, -4);
-    scene.add(rimLight);
+
+    const indigoRim = new THREE.DirectionalLight(0x8da6f4, 1.6);
+    indigoRim.position.set(5, 2, -4);
+    scene.add(indigoRim);
+
+    const lavenderFill = new THREE.PointLight(0xa99af6, 2.4, 10);
+    lavenderFill.position.set(0, -0.5, 2.4);
+    scene.add(lavenderFill);
 
     const root = new THREE.Group();
     scene.add(root);
 
-    // 1. Soft translucent pedestal halo disc at the base (pure sky-periwinkle-lavender)
-    const baseHalo = new THREE.Mesh(
-      new THREE.CircleGeometry(2.2, 64),
-      new THREE.MeshBasicMaterial({
-        map: createPedestalGlowTexture(),
-        transparent: true,
-        depthWrite: false,
-      }),
+    // 1. Telemetry Pedestal Halo + Rotating Radar Tick Disc
+    const pedestalTex = createRadarPedestalTexture();
+    const pedestal = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.3, 4.3),
+      new THREE.MeshBasicMaterial({ map: pedestalTex, transparent: true, depthWrite: false }),
     );
-    baseHalo.rotation.x = -Math.PI / 2;
-    baseHalo.position.y = -1.12;
-    root.add(baseHalo);
+    pedestal.rotation.x = -Math.PI / 2;
+    pedestal.position.y = -1.32;
+    root.add(pedestal);
 
-    const baseRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.68, 0.032, 24, 96),
+    const pedestalRim = new THREE.Mesh(
+      new THREE.TorusGeometry(1.75, 0.018, 16, 96),
       new THREE.MeshStandardMaterial({
-        color: 0xc7d5fa,
-        roughness: 0.35,
-        metalness: 0.1,
+        color: 0xc2d0f7,
+        metalness: 0.4,
+        roughness: 0.25,
         transparent: true,
-        opacity: 0.6,
+        opacity: 0.72,
       }),
     );
-    baseRing.rotation.x = -Math.PI / 2;
-    baseRing.position.y = -1.07;
-    root.add(baseRing);
+    pedestalRim.rotation.x = -Math.PI / 2;
+    pedestalRim.position.y = -1.28;
+    root.add(pedestalRim);
 
-    // 2. Central Sculpted Obsidian-Chrome Core + Silky Governance Gyro-Ring
+    // 2. Sculpted Multi-Tier Control Core (Faceted Obsidian Prism + Luminous Cobalt Heart + Glass Lattice)
     const coreGroup = new THREE.Group();
-    coreGroup.position.y = 0.25;
+    coreGroup.position.y = 0.22;
     root.add(coreGroup);
 
-    const obsidianMat = new THREE.MeshPhysicalMaterial({
-      color: 0x1a1e2b,
-      metalness: 0.95,
-      roughness: 0.08,
+    const obsidianPrismMat = new THREE.MeshPhysicalMaterial({
+      color: 0x101423,
+      metalness: 0.88,
+      roughness: 0.14,
       clearcoat: 1,
-      clearcoatRoughness: 0.04,
-      envMapIntensity: 1.8,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.9,
+      flatShading: true,
     });
-    const innerCore = new THREE.Mesh(new THREE.SphereGeometry(0.84, 96, 96), obsidianMat);
-    coreGroup.add(innerCore);
 
-    // Delicate inner frosted-glass geodesic veil
-    const cageEdges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(1.24, 1)),
-      new THREE.LineBasicMaterial({ color: 0x99aef6, transparent: true, opacity: 0.26 }),
+    // Upper & lower faceted control prisms separated by an illuminated verification waist
+    const mainPrism = new THREE.Mesh(new THREE.OctahedronGeometry(0.92, 0), obsidianPrismMat);
+    mainPrism.scale.set(0.96, 1.12, 0.96);
+    coreGroup.add(mainPrism);
+
+    const prismWire = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.OctahedronGeometry(0.935, 0)),
+      new THREE.LineBasicMaterial({ color: 0x9ab3ff, transparent: true, opacity: 0.75 }),
     );
-    coreGroup.add(cageEdges);
+    prismWire.scale.set(0.96, 1.12, 0.96);
+    coreGroup.add(prismWire);
 
-    // 3. Calm Twin Orbital Rings + 3 Harmonized Periwinkle / Lavender / Ice-Silver Satellites
-    const orbitGroupA = new THREE.Group();
-    orbitGroupA.rotation.set(0.48, 0.18, 0.32);
-    coreGroup.add(orbitGroupA);
-
-    const orbitRingA = new THREE.Mesh(
-      new THREE.TorusGeometry(1.64, 0.018, 16, 112),
+    // Equatorial cobalt-lavender energy ring hugging the prism
+    const equatorHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.98, 0.022, 16, 96),
       new THREE.MeshStandardMaterial({
-        color: 0x9bb3f7,
-        metalness: 0.3,
-        roughness: 0.28,
-        transparent: true,
-        opacity: 0.62,
+        color: 0x7c97f8,
+        emissive: 0x4f46e5,
+        emissiveIntensity: 0.65,
+        metalness: 0.5,
+        roughness: 0.18,
       }),
     );
-    orbitGroupA.add(orbitRingA);
+    equatorHalo.rotation.x = Math.PI / 2;
+    coreGroup.add(equatorHalo);
 
-    const orbitGroupB = new THREE.Group();
-    orbitGroupB.rotation.set(-0.52, -0.25, -0.4);
-    coreGroup.add(orbitGroupB);
-
-    const orbitRingB = new THREE.Mesh(
-      new THREE.TorusGeometry(1.9, 0.015, 16, 112),
-      new THREE.MeshStandardMaterial({
-        color: 0xb5a6f8,
-        metalness: 0.3,
-        roughness: 0.28,
+    // Outer frosted crystal dodecahedron governance shield
+    const shieldCage = new THREE.Group();
+    const shieldShell = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(1.36, 0),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xeaf0ff,
+        metalness: 0.05,
+        roughness: 0.12,
+        transmission: 0.68,
+        thickness: 0.4,
         transparent: true,
-        opacity: 0.52,
+        opacity: 0.34,
+        ior: 1.38,
       }),
     );
-    orbitGroupB.add(orbitRingB);
+    shieldCage.add(shieldShell);
 
-    const makeAgentNode = (colorHex: number, radius: number, angle: number, target: THREE.Group) => {
-      const mat = new THREE.MeshPhysicalMaterial({
-        color: colorHex,
-        metalness: 0.22,
-        roughness: 0.14,
-        clearcoat: 1,
-        envMapIntensity: 1.4,
-      });
-      const node = new THREE.Mesh(new THREE.SphereGeometry(0.13, 36, 36), mat);
-      node.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius, 0);
-      target.add(node);
-      return node;
+    const shieldEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.DodecahedronGeometry(1.375, 0)),
+      new THREE.LineBasicMaterial({ color: 0x8da6f4, transparent: true, opacity: 0.48 }),
+    );
+    shieldCage.add(shieldEdges);
+    coreGroup.add(shieldCage);
+
+    // 3. Three Precision Gyroscopic Rings + 4 Agent Satellite Nodes
+    interface SatelliteRef {
+      node: THREE.Mesh;
+      group: THREE.Group;
+      radius: number;
+      angleOffset: number;
+      speed: number;
+      beamLine: THREE.Line;
+      pulseDot: THREE.Mesh;
+      phaseOffset: number;
+    }
+    const satellites: SatelliteRef[] = [];
+
+    const createOrbitRing = (
+      radius: number,
+      tube: number,
+      colorHex: number,
+      rot: [number, number, number],
+      opacity = 0.72,
+    ) => {
+      const grp = new THREE.Group();
+      grp.rotation.set(rot[0], rot[1], rot[2]);
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(radius, tube, 16, 128),
+        new THREE.MeshStandardMaterial({
+          color: colorHex,
+          metalness: 0.55,
+          roughness: 0.22,
+          transparent: true,
+          opacity,
+        }),
+      );
+      grp.add(ring);
+      coreGroup.add(grp);
+      return grp;
     };
 
-    makeAgentNode(0x8da6f4, 1.64, 0.4, orbitGroupA);
-    makeAgentNode(0xdce6fd, 1.64, Math.PI + 0.4, orbitGroupA);
-    makeAgentNode(0xa99af6, 1.9, Math.PI * 0.72, orbitGroupB);
+    const ring1 = createOrbitRing(1.74, 0.017, 0x8da6f4, [0.46, 0.24, 0.15], 0.78);
+    const ring2 = createOrbitRing(1.98, 0.015, 0xa99af6, [-0.55, -0.35, 0.42], 0.65);
+    const ring3 = createOrbitRing(2.2, 0.012, 0xbecdf9, [0.18, 0.65, -0.58], 0.5);
 
-    // 4. Smooth Circular Floating Cryptographic Crest Disc
-    const emblemTex = createAgentProofCrestTexture();
-    const badgeMat = new THREE.MeshPhysicalMaterial({
-      map: emblemTex,
-      metalness: 0.16,
-      roughness: 0.2,
-      clearcoat: 1,
-    });
-    const edgeMat = new THREE.MeshStandardMaterial({ color: 0xe3ebfe, metalness: 0.4, roughness: 0.22 });
-    const floatingSeal = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.075, 64), [
-      edgeMat,
-      badgeMat,
-      badgeMat,
-    ]);
-    floatingSeal.rotation.x = Math.PI / 2;
-    floatingSeal.position.set(1.0, 1.72, 0.35);
-    root.add(floatingSeal);
+    const satSpecs: Array<{
+      grp: THREE.Group;
+      radius: number;
+      angle: number;
+      speed: number;
+      color: number;
+      phase: number;
+    }> = [
+      { grp: ring1, radius: 1.74, angle: 0.3, speed: 0.42, color: 0x1e293b, phase: 0.0 },
+      { grp: ring1, radius: 1.74, angle: Math.PI + 0.3, speed: 0.42, color: 0x6366f1, phase: 0.35 },
+      { grp: ring2, radius: 1.98, angle: 1.2, speed: -0.31, color: 0x3b82f6, phase: 0.65 },
+      { grp: ring3, radius: 2.2, angle: 3.9, speed: 0.24, color: 0x7c3aed, phase: 0.9 },
+    ];
 
+    const satGeom = new THREE.OctahedronGeometry(0.125, 0);
+    const pulseGeom = new THREE.SphereGeometry(0.045, 16, 16);
+
+    for (const s of satSpecs) {
+      const node = new THREE.Mesh(
+        satGeom,
+        new THREE.MeshPhysicalMaterial({
+          color: s.color,
+          metalness: 0.45,
+          roughness: 0.16,
+          clearcoat: 1,
+          envMapIntensity: 1.7,
+        }),
+      );
+      s.grp.add(node);
+
+      const linePts = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(s.radius, 0, 0)];
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(linePts);
+      const beamLine = new THREE.Line(
+        lineGeo,
+        new THREE.LineBasicMaterial({ color: 0x8da6f4, transparent: true, opacity: 0.28 }),
+      );
+      coreGroup.add(beamLine);
+
+      const pulseDot = new THREE.Mesh(
+        pulseGeom,
+        new THREE.MeshBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.92 }),
+      );
+      coreGroup.add(pulseDot);
+
+      satellites.push({
+        node,
+        group: s.grp,
+        radius: s.radius,
+        angleOffset: s.angle,
+        speed: s.speed,
+        beamLine,
+        pulseDot,
+        phaseOffset: s.phase,
+      });
+    }
+
+    // 4. Faceted Floating Hexagonal Sovereign Proof Seal (top-right accent)
+    const crestTex = createShieldCrestTexture();
+    const crestGroup = new THREE.Group();
+    crestGroup.position.set(1.22, 1.85, 0.3);
+    root.add(crestGroup);
+
+    const crestBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.36, 0.36, 0.08, 6),
+      [
+        new THREE.MeshStandardMaterial({ color: 0xc7d5fa, metalness: 0.65, roughness: 0.2 }),
+        new THREE.MeshPhysicalMaterial({ map: crestTex, metalness: 0.2, roughness: 0.18, clearcoat: 1 }),
+        new THREE.MeshPhysicalMaterial({ map: crestTex, metalness: 0.2, roughness: 0.18, clearcoat: 1 }),
+      ],
+    );
+    crestBody.rotation.x = Math.PI / 2;
+    crestGroup.add(crestBody);
+
+    const crestHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.45, 0.012, 12, 48),
+      new THREE.MeshStandardMaterial({ color: 0x8da6f4, metalness: 0.5, roughness: 0.25 }),
+    );
+    crestGroup.add(crestHalo);
+
+    // Interactive pointer parallax + smooth hover boost
     let targetMouseX = 0;
     let targetMouseY = 0;
+    let isHovered = false;
+    let spinBoost = 1;
+
     const onPointerMove = (e: PointerEvent) => {
       const rect = host.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      targetMouseX = ((e.clientX - rect.left) / rect.width - 0.5) * 0.42;
-      targetMouseY = ((e.clientY - rect.top) / rect.height - 0.5) * 0.28;
+      targetMouseX = ((e.clientX - rect.left) / rect.width - 0.5) * 0.55;
+      targetMouseY = ((e.clientY - rect.top) / rect.height - 0.5) * 0.34;
     };
+    const onPointerEnter = () => {
+      isHovered = true;
+    };
+    const onPointerLeave = () => {
+      isHovered = false;
+      targetMouseX = 0;
+      targetMouseY = 0;
+    };
+
     host.addEventListener("pointermove", onPointerMove);
+    host.addEventListener("pointerenter", onPointerEnter);
+    host.addEventListener("pointerleave", onPointerLeave);
 
     const resize = () => {
-      const w = host.clientWidth || 420;
-      const h = host.clientHeight || 420;
+      const w = host.clientWidth || 440;
+      const h = host.clientHeight || 440;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -283,26 +439,56 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
 
     let raf = 0;
     const clock = new THREE.Clock();
+    const tmpWorld = new THREE.Vector3();
+    const tmpLocal = new THREE.Vector3();
+
     const animate = () => {
       raf = requestAnimationFrame(animate);
-      const t = clock.getElapsedTime();
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
 
-      // Gentle, serene float + subtle rotation
-      coreGroup.position.y = 0.25 + Math.sin(t * 1.1) * 0.08;
-      innerCore.rotation.y = t * 0.22;
+      spinBoost += ((isHovered ? 1.55 : 1.0) - spinBoost) * 0.06;
 
-      cageEdges.rotation.y = -t * 0.14;
-      cageEdges.rotation.z = t * 0.09;
+      // Floating vertical cadence
+      coreGroup.position.y = 0.22 + Math.sin(t * 1.15) * 0.075;
+      mainPrism.rotation.y += dt * 0.36 * spinBoost;
+      prismWire.rotation.y = mainPrism.rotation.y;
+      equatorHalo.rotation.z += dt * 0.5 * spinBoost;
 
-      orbitGroupA.rotation.z = 0.32 + t * 0.34;
-      orbitGroupB.rotation.z = -0.4 - t * 0.26;
+      shieldCage.rotation.y -= dt * 0.18 * spinBoost;
+      shieldCage.rotation.x = Math.sin(t * 0.45) * 0.12;
 
-      floatingSeal.position.y = 1.72 + Math.sin(t * 1.35 + 1) * 0.09;
-      floatingSeal.rotation.y = Math.sin(t * 0.55) * 0.35;
+      pedestal.rotation.z += dt * 0.08;
 
-      // Smooth pointer parallax
-      root.rotation.y += (targetMouseX - root.rotation.y) * 0.05;
-      root.rotation.x += (targetMouseY - root.rotation.x) * 0.05;
+      ring1.rotation.z += dt * 0.06;
+      ring2.rotation.x += dt * 0.04;
+      ring3.rotation.y -= dt * 0.05;
+
+      // Update orbiting agent nodes + dynamic core-to-agent verification pulses
+      for (const s of satellites) {
+        const a = s.angleOffset + t * s.speed * spinBoost;
+        s.node.position.set(Math.cos(a) * s.radius, Math.sin(a) * s.radius, 0);
+        s.node.rotation.y += dt * 1.4;
+        s.node.rotation.x += dt * 0.9;
+
+        s.node.getWorldPosition(tmpWorld);
+        coreGroup.worldToLocal(tmpLocal.copy(tmpWorld));
+
+        const posAttr = s.beamLine.geometry.getAttribute("position") as THREE.BufferAttribute;
+        posAttr.setXYZ(0, 0, 0, 0);
+        posAttr.setXYZ(1, tmpLocal.x, tmpLocal.y, tmpLocal.z);
+        posAttr.needsUpdate = true;
+
+        const pulseProgress = (t * 0.65 * spinBoost + s.phaseOffset) % 1;
+        s.pulseDot.position.lerpVectors(new THREE.Vector3(0, 0, 0), tmpLocal, pulseProgress);
+      }
+
+      crestGroup.position.y = 1.85 + Math.sin(t * 1.4 + 0.8) * 0.075;
+      crestBody.rotation.z = Math.sin(t * 0.7) * 0.28;
+      crestHalo.rotation.y = t * 0.65;
+
+      root.rotation.y += (targetMouseX - root.rotation.y) * 0.055;
+      root.rotation.x += (targetMouseY - root.rotation.x) * 0.055;
 
       renderer.render(scene, camera);
     };
@@ -312,9 +498,12 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
       cancelAnimationFrame(raf);
       ro.disconnect();
       host.removeEventListener("pointermove", onPointerMove);
+      host.removeEventListener("pointerenter", onPointerEnter);
+      host.removeEventListener("pointerleave", onPointerLeave);
       envTex.dispose();
       envTarget.dispose();
-      emblemTex.dispose();
+      pedestalTex.dispose();
+      crestTex.dispose();
       pmrem.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === host) {
@@ -325,22 +514,18 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
 
   if (webglFallback) {
     return (
-      <div className={`grid place-items-center ${className}`}>
-        <div className="relative grid size-64 place-items-center rounded-full border border-primary/15 bg-card/60 shadow-lg backdrop-blur">
-          <div className="size-36 rotate-12 rounded-3xl bg-primary shadow-xl" />
-          <span className="absolute bottom-5 rounded-full border bg-card px-3 py-1 text-xs font-medium">
+      <div className={`relative flex items-center justify-center ${className}`}>
+        <div className="relative flex size-64 items-center justify-center rounded-full border border-[#8da6f4]/40 bg-gradient-to-br from-[#eef2ff] to-[#f8faff] shadow-sm">
+          <div className="flex size-32 rotate-45 items-center justify-center rounded-2xl border border-[#8da6f4]/50 bg-[#101423] shadow-lg">
+            <span className="-rotate-45 font-display text-sm font-semibold text-white">AgentProof</span>
+          </div>
+          <div className="absolute -bottom-3 rounded-full border bg-white/95 px-3 py-1 text-[11px] font-medium text-foreground shadow-xs">
             AgentProof 3D Governance Core
-          </span>
+          </div>
         </div>
       </div>
     );
   }
 
-  return (
-    <div
-      ref={hostRef}
-      aria-label="Interactive 3D AgentProof Orchestration & Governance Core"
-      className={`select-none ${className}`}
-    />
-  );
+  return <div ref={hostRef} className={`relative select-none ${className}`} aria-label="AgentProof 3D Governance Core" />;
 }
