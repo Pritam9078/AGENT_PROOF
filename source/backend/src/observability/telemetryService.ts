@@ -114,19 +114,26 @@ export async function recordSpan(params: {
 
 export async function listTraces(workspaceId: string, limit = 40) {
   const db = getDb();
-  const traces = await db.all(
-    `SELECT * FROM telemetry_traces WHERE workspace_id = ? ORDER BY started_at DESC LIMIT ?`,
-    [workspaceId, limit],
-  );
+  const [traces, allSpans] = await Promise.all([
+    db.all(
+      `SELECT * FROM telemetry_traces WHERE workspace_id = ? ORDER BY started_at DESC LIMIT ?`,
+      [workspaceId, limit],
+    ),
+    db.all(`SELECT * FROM telemetry_spans WHERE workspace_id = ? ORDER BY started_at ASC`, [workspaceId]),
+  ]);
 
-  return Promise.all(
-    traces.map(async (t) => ({
-      ...t,
-      spans: (
-        await db.all(`SELECT * FROM telemetry_spans WHERE trace_id = ? ORDER BY started_at ASC`, [t.trace_id])
-      ).map((s) => ({ ...s, detail: JSON.parse(s.detail_json || "{}") })),
-    })),
-  );
+  const spansByTrace = new Map<string, any[]>();
+  for (const s of allSpans) {
+    const parsed = { ...s, detail: JSON.parse(s.detail_json || "{}") };
+    const list = spansByTrace.get(s.trace_id);
+    if (list) list.push(parsed);
+    else spansByTrace.set(s.trace_id, [parsed]);
+  }
+
+  return traces.map((t) => ({
+    ...t,
+    spans: spansByTrace.get(t.trace_id) ?? [],
+  }));
 }
 
 export async function listLogs(workspaceId: string, opts: { level?: string; search?: string; limit?: number } = {}) {

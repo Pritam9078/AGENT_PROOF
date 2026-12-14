@@ -78,7 +78,13 @@ export function ObservabilityPage({ workspaceId }: { workspaceId: string }) {
     apiRequest<ObservabilityResponse>(`/observability?${params.toString()}`)
       .then((res) => {
         setData(res);
-        setSelectedTrace((prev) => prev ?? res.traces[0] ?? null);
+        setSelectedTrace((prev) => {
+          if (prev) {
+            const matched = res.traces.find((t) => t.trace_id === prev.trace_id);
+            if (matched) return matched;
+          }
+          return res.traces[0] ?? null;
+        });
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));

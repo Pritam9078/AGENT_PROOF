@@ -14,7 +14,13 @@ import { Modal } from "@/components/ui/Modal";
 import { apiRequest } from "@/services/api";
 import type { AgentItem, WorkflowDef, WorkflowNodeDef, WorkflowRun } from "@/types";
 
-export function WorkflowsPage({ workspaceId }: { workspaceId: string }) {
+export function WorkflowsPage({
+  workspaceId,
+  onWorkflowChanged,
+}: {
+  workspaceId: string;
+  onWorkflowChanged?: () => void;
+}) {
   const [workflows, setWorkflows] = useState<WorkflowDef[]>([]);
   const [runs, setRuns] = useState<WorkflowRun[]>([]);
   const [agents, setAgents] = useState<AgentItem[]>([]);
@@ -66,6 +72,7 @@ export function WorkflowsPage({ workspaceId }: { workspaceId: string }) {
       });
       toast.success(`Run ${run.id} status: ${run.status.replace(/_/g, " ")}`);
       setSelectedRun(run);
+      onWorkflowChanged?.();
       load();
     } catch (e: any) {
       toast.error(e.message);
@@ -79,6 +86,7 @@ export function WorkflowsPage({ workspaceId }: { workspaceId: string }) {
       const run = await apiRequest<WorkflowRun>(`/workflow-runs/${runId}/retry`, { method: "POST" });
       toast.success(`Retried run ${run.id}: ${run.status}`);
       setSelectedRun(run);
+      onWorkflowChanged?.();
       load();
     } catch (e: any) {
       toast.error(e.message);
@@ -135,7 +143,24 @@ export function WorkflowsPage({ workspaceId }: { workspaceId: string }) {
         title="Workflow Orchestration"
         description="Design sequential, parallel, or hybrid multi-agent DAG pipelines, execute live runs, visualize agent-to-agent handoffs, and retry failed steps."
         actions={
-          <PillButton onClick={() => setCreateOpen(true)}>
+          <PillButton
+            onClick={() => {
+              if (agents.length > 0) {
+                setNodes((prev) =>
+                  prev.map((n, idx) => {
+                    if (agents.some((a) => a.id === n.agentId)) return n;
+                    const fallback = agents[idx % agents.length];
+                    return {
+                      ...n,
+                      agentId: fallback.id,
+                      toolName: fallback.tools[0] ?? n.toolName,
+                    };
+                  }),
+                );
+              }
+              setCreateOpen(true);
+            }}
+          >
             <Plus className="size-4" /> Create Workflow
           </PillButton>
         }
@@ -280,6 +305,15 @@ export function WorkflowsPage({ workspaceId }: { workspaceId: string }) {
                               {st.error_message && (
                                 <div className="mt-1.5 text-[11px] text-[var(--risk-critical)]">{st.error_message}</div>
                               )}
+                              {(() => {
+                                const text = String(st.output?.response ?? st.output?.summary ?? "").trim();
+                                if (!text) return null;
+                                return (
+                                  <p className="mt-2 line-clamp-2 rounded-lg border bg-secondary/35 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                                    {text}
+                                  </p>
+                                );
+                              })()}
                             </div>
                           ))}
                         </div>

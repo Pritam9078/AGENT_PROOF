@@ -49,30 +49,71 @@ export async function createWorkflow(
 
 export async function listWorkflowRuns(workspaceId: string, limit = 30) {
   const db = getDb();
-  const runs = await db.all(
-    `SELECT * FROM workflow_runs WHERE workspace_id = ? ORDER BY started_at DESC LIMIT ?`,
-    [workspaceId, limit],
-  );
+  const [runs, allSteps, allMessages] = await Promise.all([
+    db.all(
+      `SELECT * FROM workflow_runs WHERE workspace_id = ? ORDER BY started_at DESC LIMIT ?`,
+      [workspaceId, limit],
+    ),
+    db.all(
+      `SELECT ws.* FROM workflow_steps ws
+       JOIN workflow_runs wr ON wr.id = ws.run_id
+       WHERE wr.workspace_id = ?
+       ORDER BY ws.execution_group ASC, ws.step_order ASC`,
+      [workspaceId],
+    ),
+    db.all(
+      `SELECT am.* FROM agent_messages am
+       JOIN workflow_runs wr ON wr.id = am.run_id
+       WHERE wr.workspace_id = ?
+       ORDER BY am.created_at ASC`,
+      [workspaceId],
+    ),
+  ]);
 
-  return Promise.all(
-    runs.map(async (r) => ({
-      ...r,
-      steps: (
-        await db.all(`SELECT * FROM workflow_steps WHERE run_id = ? ORDER BY execution_group ASC, step_order ASC`, [r.id])
-      ).map((s) => ({
-        ...s,
-        input: JSON.parse(s.input_payload || "{}"),
-        output: JSON.parse(s.output_payload || "{}"),
-      })),
-      messages: (
-        await db.all(`SELECT * FROM agent_messages WHERE run_id = ? ORDER BY created_at ASC`, [r.id])
-      ).map((m) => ({ ...m, payload: JSON.parse(m.payload_json || "{}") })),
-    })),
-  );
+  const stepsByRun = new Map<string, any[]>();
+  for (const s of allSteps) {
+    const parsed = {
+      ...s,
+      input: JSON.parse(s.input_payload || "{}"),
+      output: JSON.parse(s.output_payload || "{}"),
+    };
+    const list = stepsByRun.get(s.run_id);
+    if (list) list.push(parsed);
+    else stepsByRun.set(s.run_id, [parsed]);
+  }
+
+  const msgsByRun = new Map<string, any[]>();
+  for (const m of allMessages) {
+    const parsed = { ...m, payload: JSON.parse(m.payload_json || "{}") };
+    const list = msgsByRun.get(m.run_id);
+    if (list) list.push(parsed);
+    else msgsByRun.set(m.run_id, [parsed]);
+  }
+
+  return runs.map((r) => ({
+    ...r,
+    steps: stepsByRun.get(r.id) ?? [],
+    messages: msgsByRun.get(r.id) ?? [],
+  }));
 }
 
 export async function getWorkflowRun(workspaceId: string, runId: string) {
-  const run = (await listWorkflowRuns(workspaceId, 100)).find((r) => r.id === runId);
+  const db = getDb();
+  const run = await db.get(`SELECT * FROM workflow_runs WHERE id = ? AND workspace_id = ?`, [runId, workspaceId]);
   if (!run) throw notFound("Workflow run");
-  return run;
+
+  const [steps, messages] = await Promise.all([
+    db.all(`SELECT * FROM workflow_steps WHERE run_id = ? ORDER BY execution_group ASC, step_order ASC`, [runId]),
+    db.all(`SELECT * FROM agent_messages WHERE run_id = ? ORDER BY created_at ASC`, [runId]),
+  ]);
+
+  return {
+    ...run,
+    steps: steps.map((s) => ({
+      ...s,
+      input: JSON.parse(s.input_payload || "{}"),
+      output: JSON.parse(s.output_payload || "{}"),
+    })),
+    messages: messages.map((m) => ({ ...m, payload: JSON.parse(m.payload_json || "{}") })),
+  };
 }

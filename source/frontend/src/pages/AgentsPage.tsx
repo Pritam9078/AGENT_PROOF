@@ -51,7 +51,10 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
       .finally(() => setLoading(false));
   };
 
-  useEffect(load, [workspaceId]);
+  useEffect(() => {
+    setSelected(null);
+    load();
+  }, [workspaceId]);
 
   const filtered = useMemo(() => {
     return agents.filter((a) => {
@@ -104,7 +107,10 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
           name,
           roleTitle,
           description,
-          modelProvider: "simulator",
+          modelProvider:
+            modelName.includes("/") || modelName.includes("llama") || modelName.includes("qwen")
+              ? "groq"
+              : "openai_compat",
           modelName,
           capabilities: capsText.split(",").map((s) => s.trim()).filter(Boolean),
           tools: toolsText.split(",").map((s) => s.trim()).filter(Boolean),
@@ -133,7 +139,10 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
         method: "POST",
         body: JSON.stringify({
           version: newVer,
-          modelProvider: selected.modelProvider,
+          modelProvider:
+            newModel.includes("/") || newModel.includes("llama") || newModel.includes("qwen")
+              ? "groq"
+              : selected.modelProvider,
           modelName: newModel,
           changelog,
         }),

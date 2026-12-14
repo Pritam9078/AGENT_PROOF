@@ -38,27 +38,40 @@ export class OpenAICompatProvider implements ModelProvider {
       this.mode === "groq" ? "groq" : "openai_compat",
     );
     const start = Date.now();
-    const res = await fetch(`${this.baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${this.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: targetModel,
-        messages: [
-          {
-            role: "system",
-            content: `You are ${input.agentName} (${input.roleTitle}) operating inside AgentProof Control Tower. Reply in 1-2 crisp sentences describing the outcome of tool "${input.toolName}".`,
-          },
-          {
-            role: "user",
-            content: `Task: ${input.taskTitle}\nContext: ${input.contextSummary}`,
-          },
-        ],
-        max_tokens: 600,
-      }),
+    const buildPayload = (strictPlainText = false) => ({
+      model: targetModel,
+      messages: [
+        {
+          role: "system",
+          content: strictPlainText
+            ? `You are ${input.agentName} (${input.roleTitle}) inside AgentProof Control Tower. Output plain English prose ONLY (1-2 concise sentences). Never call functions, emit tool invocations, or output XML/JSON tags.`
+            : `You are ${input.agentName} (${input.roleTitle}) operating inside AgentProof Control Tower. Summarize in 1-2 crisp plain-English sentences the verified outcome for operation "${input.toolName}". Respond with plain text only — do NOT invoke tools or function calls.`,
+        },
+        {
+          role: "user",
+          content: `Task: ${input.taskTitle}\nContext: ${input.contextSummary}`,
+        },
+      ],
+      max_tokens: 800,
     });
+
+    const callChat = (strictPlainText: boolean) =>
+      fetch(`${this.baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${this.apiKey}`,
+        },
+        body: JSON.stringify(buildPayload(strictPlainText)),
+      });
+
+    let res = await callChat(false);
+    if (res.status === 400) {
+      const errTxt = await res.clone().text();
+      if (errTxt.includes("tool_use_failed") || errTxt.includes("Tool choice is none")) {
+        res = await callChat(true);
+      }
+    }
 
     if (!res.ok) {
       const txt = await res.text();

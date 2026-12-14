@@ -141,7 +141,9 @@ export function App() {
       >
         {nav === "overview" && <OverviewPage workspaceId={workspaceId} onNavigate={setNav} />}
         {nav === "agents" && <AgentsPage workspaceId={workspaceId} />}
-        {nav === "workflows" && <WorkflowsPage workspaceId={workspaceId} />}
+        {nav === "workflows" && (
+          <WorkflowsPage workspaceId={workspaceId} onWorkflowChanged={refreshBadges} />
+        )}
         {nav === "observability" && <ObservabilityPage workspaceId={workspaceId} />}
         {nav === "governance" && <GovernancePage workspaceId={workspaceId} />}
         {nav === "approvals" && (
