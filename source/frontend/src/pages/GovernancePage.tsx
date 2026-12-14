@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Plus, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Download, FileJson, Plus, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import {
   ErrorState,
@@ -13,7 +13,7 @@ import {
 } from "@/components/ap/Kit";
 import { DataTable, type Column } from "@/components/ap/DataTable";
 import { Modal } from "@/components/ui/Modal";
-import { apiRequest } from "@/services/api";
+import { apiDownload, apiRequest } from "@/services/api";
 import type { PolicyItem, Severity } from "@/types";
 
 interface GovernanceResponse {
@@ -47,6 +47,16 @@ interface GovernanceResponse {
     reason: string;
     headHash: string;
   };
+  guardrailScans?: Array<{
+    id: string;
+    run_id?: string | null;
+    source: string;
+    verdict: string;
+    risk_level: Severity;
+    findings: Array<{ rule: string; matchedSnippet: string }>;
+    input_preview: string;
+    created_at: string;
+  }>;
   roleMatrix: Record<string, string[]>;
 }
 
@@ -182,6 +192,15 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
     { key: "at", header: "Recorded", cell: (a) => <span className="text-xs text-muted-foreground">{fmtTime(a.created_at)}</span> },
   ];
 
+  const handleExport = async (format: "csv" | "json") => {
+    try {
+      await apiDownload(`/governance/audit/export?format=${format}`, `agentproof-audit-${workspaceId}.${format}`);
+      toast.success(`Exported ${format.toUpperCase()} governance ledger`);
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -189,6 +208,12 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
         description="Configure deterministic execution policies, restrict sensitive tools, monitor risk alerts, and verify the SHA-256 audit hash chain."
         actions={
           <>
+            <PillButton variant="outline" onClick={() => handleExport("csv")}>
+              <Download className="size-4" /> Export CSV
+            </PillButton>
+            <PillButton variant="outline" onClick={() => handleExport("json")}>
+              <FileJson className="size-4" /> Proof JSON
+            </PillButton>
             <PillButton variant="outline" onClick={verifyChain}>
               <ShieldCheck className="size-4" /> Verify Audit Chain
             </PillButton>
@@ -275,6 +300,39 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
         <SectionHeading title="Immutable Audit Trail" description="Append-only sequential hash chain across agents and operators" />
         <DataTable caption="Audit Logs" columns={auditCols} rows={data.auditLogs} rowKey={(a) => a.id} pageSize={8} />
       </div>
+
+      {/* Guardrail Security Scans */}
+      {data.guardrailScans && (
+        <div className="rounded-3xl border bg-card p-6 shadow-xs">
+          <SectionHeading
+            title="Pre-Execution Guardrail Scans"
+            description="Automated prompt injection, credential exposure, and PII scan log across workflows and sandbox tests"
+          />
+          <DataTable
+            caption="Guardrail Scans"
+            columns={[
+              { key: "source", header: "Source", cell: (g) => <span className="mono text-xs">{g.source}</span> },
+              {
+                key: "verdict",
+                header: "Verdict",
+                cell: (g) => <StatusBadge status={g.verdict === "clean" ? "allow" : "blocked"} />,
+              },
+              { key: "risk", header: "Risk", cell: (g) => <SeverityBadge severity={g.risk_level} /> },
+              {
+                key: "preview",
+                header: "Input Preview",
+                cell: (g) => <span className="text-xs text-muted-foreground truncate max-w-md block">{g.input_preview}</span>,
+              },
+              { key: "at", header: "Scanned At", cell: (g) => <span className="text-xs text-muted-foreground">{fmtTime(g.created_at)}</span> },
+            ]}
+            rows={data.guardrailScans}
+            rowKey={(g) => g.id}
+            pageSize={6}
+            emptyTitle="No guardrail scans logged yet"
+            emptyDescription="Execute a workflow or Agent Sandbox test to record live guardrail evaluations."
+          />
+        </div>
+      )}
 
       {/* Create Policy Modal */}
       <Modal

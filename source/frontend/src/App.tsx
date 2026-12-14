@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Toaster, toast } from "sonner";
 import { ControlTowerLayout, type NavKey } from "@/layouts/ControlTowerLayout";
+import { HomePage } from "@/pages/HomePage";
 import { LoginPage } from "@/pages/LoginPage";
 import { OverviewPage } from "@/pages/OverviewPage";
 import { AgentsPage } from "@/pages/AgentsPage";
@@ -9,6 +10,8 @@ import { ObservabilityPage } from "@/pages/ObservabilityPage";
 import { GovernancePage } from "@/pages/GovernancePage";
 import { ApprovalsPage } from "@/pages/ApprovalsPage";
 import { AnalyticsPage } from "@/pages/AnalyticsPage";
+import { EvalsPage } from "@/pages/EvalsPage";
+import { AdminPage } from "@/pages/AdminPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import {
   apiHealth,
@@ -26,6 +29,7 @@ import type { ApprovalItem, Workspace } from "@/types";
 export function App() {
   const [authUser, setAuthUser] = useState<AuthenticatedUser | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
+  const [viewMode, setViewMode] = useState<"home" | "login" | "tower">("home");
   const [nav, setNav] = useState<NavKey>("overview");
   const [workspaces, setWorkspaces] = useState<Workspace[]>([
     { id: "ws_core_ops", name: "Core AI Operations", slug: "core-ai-ops", environment: "production" },
@@ -37,6 +41,7 @@ export function App() {
   useEffect(() => {
     setOnUnauthorized(() => {
       setAuthUser(null);
+      setViewMode("login");
     });
 
     const token = getStoredToken();
@@ -55,6 +60,7 @@ export function App() {
           userName: res.user.name,
           userRole: res.user.role,
         });
+        setViewMode("tower");
       })
       .catch(() => {
         setStoredToken(null);
@@ -64,6 +70,15 @@ export function App() {
 
     return () => setOnUnauthorized(null);
   }, []);
+
+  const refreshWorkspaces = useCallback(() => {
+    if (!authUser) return;
+    apiRequest<{ items: Workspace[] }>("/workspaces")
+      .then((res) => {
+        if (res.items.length > 0) setWorkspaces(res.items);
+      })
+      .catch(() => {});
+  }, [authUser]);
 
   const refreshBadges = useCallback(() => {
     if (!authUser) return;
@@ -78,18 +93,15 @@ export function App() {
   useEffect(() => {
     if (!authUser) return;
     setApiSession({ workspaceId, userName: authUser.name, userRole: authUser.role });
-    apiRequest<{ items: Workspace[] }>("/workspaces")
-      .then((res) => {
-        if (res.items.length > 0) setWorkspaces(res.items);
-      })
-      .catch(() => {});
+    refreshWorkspaces();
     refreshBadges();
-  }, [authUser, workspaceId, refreshBadges]);
+  }, [authUser, workspaceId, refreshWorkspaces, refreshBadges]);
 
   const handleAuthenticated = (auth: AuthResponse) => {
     setAuthUser(auth.user);
     setWorkspaceId(auth.user.workspaceId);
     setNav("overview");
+    setViewMode("tower");
   };
 
   const handleWorkspaceChange = (wsId: string) => {
@@ -100,8 +112,9 @@ export function App() {
   };
 
   const handleLogout = async () => {
-    await authApi.logout();
+    setViewMode("home");
     setAuthUser(null);
+    await authApi.logout();
     toast.success("Signed out cleanly.");
   };
 
@@ -113,11 +126,24 @@ export function App() {
     );
   }
 
+  if (viewMode === "home") {
+    return (
+      <>
+        <Toaster position="top-right" richColors />
+        <HomePage
+          isAuthenticated={Boolean(authUser)}
+          onEnterLogin={() => setViewMode("login")}
+          onEnterControlTower={() => setViewMode(authUser ? "tower" : "login")}
+        />
+      </>
+    );
+  }
+
   if (!authUser) {
     return (
       <>
         <Toaster position="top-right" richColors />
-        <LoginPage onAuthenticated={handleAuthenticated} />
+        <LoginPage onAuthenticated={handleAuthenticated} onBackHome={() => setViewMode("home")} />
       </>
     );
   }
@@ -136,6 +162,7 @@ export function App() {
         onChangeWorkspace={handleWorkspaceChange}
         user={authUser}
         onLogout={handleLogout}
+        onViewHome={() => setViewMode("home")}
         pendingApprovalsCount={pendingCount}
         runtimeMode={runtimeMode}
       >
@@ -150,6 +177,14 @@ export function App() {
           <ApprovalsPage workspaceId={workspaceId} onApprovalsChanged={refreshBadges} />
         )}
         {nav === "analytics" && <AnalyticsPage workspaceId={workspaceId} />}
+        {nav === "evals" && <EvalsPage workspaceId={workspaceId} />}
+        {nav === "admin" && authUser.role === "admin" && (
+          <AdminPage
+            workspaceId={workspaceId}
+            currentUserId={authUser.id}
+            onWorkspacesUpdated={refreshWorkspaces}
+          />
+        )}
         {nav === "settings" && (
           <SettingsPage workspaceId={workspaceId} onSettingsUpdated={refreshBadges} />
         )}

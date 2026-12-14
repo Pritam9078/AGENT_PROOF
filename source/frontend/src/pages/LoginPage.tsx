@@ -31,7 +31,13 @@ const DEMO_ACCOUNTS = [
   },
 ];
 
-export function LoginPage({ onAuthenticated }: { onAuthenticated: (auth: AuthResponse) => void }) {
+export function LoginPage({
+  onAuthenticated,
+  onBackHome,
+}: {
+  onAuthenticated: (auth: AuthResponse) => void;
+  onBackHome?: () => void;
+}) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("pritam@agentproof.dev");
@@ -79,11 +85,22 @@ export function LoginPage({ onAuthenticated }: { onAuthenticated: (auth: AuthRes
         {/* Left Auth Card */}
         <div className="rounded-3xl border bg-card/90 p-7 shadow-sm backdrop-blur lg:col-span-7">
           <div className="flex items-center justify-between gap-3">
-            <BrandLogo />
-            <span className="inline-flex items-center gap-1.5 rounded-full border bg-secondary/60 px-3 py-1 text-xs font-medium text-foreground">
-              <Lock className="size-3.5 text-primary" />
-              RBAC Session Auth
-            </span>
+            <BrandLogo onClick={onBackHome} />
+            <div className="flex items-center gap-2">
+              {onBackHome && (
+                <button
+                  type="button"
+                  onClick={onBackHome}
+                  className="rounded-full border px-3 py-1 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  ← Back Home
+                </button>
+              )}
+              <span className="inline-flex items-center gap-1.5 rounded-full border bg-secondary/60 px-3 py-1 text-xs font-medium text-foreground">
+                <Lock className="size-3.5 text-primary" />
+                RBAC Session Auth
+              </span>
+            </div>
           </div>
 
           <h1 className="mt-6 font-display text-2xl font-medium tracking-tight text-foreground">

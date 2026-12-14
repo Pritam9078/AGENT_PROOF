@@ -5,11 +5,14 @@ import {
   Bot,
   CheckSquare,
   GitBranch,
+  Home,
   LayoutDashboard,
   LogOut,
   Menu,
   Settings,
+  ShieldAlert,
   ShieldCheck,
+  Sparkles,
   X,
 } from "lucide-react";
 import { BrandLogo, cn, PillButton } from "@/components/ap/Kit";
@@ -24,6 +27,8 @@ export type NavKey =
   | "governance"
   | "approvals"
   | "analytics"
+  | "evals"
+  | "admin"
   | "settings";
 
 interface NavItem {
@@ -41,6 +46,7 @@ export function ControlTowerLayout({
   onChangeWorkspace,
   user,
   onLogout,
+  onViewHome,
   pendingApprovalsCount,
   runtimeMode,
   children,
@@ -52,6 +58,7 @@ export function ControlTowerLayout({
   onChangeWorkspace: (wsId: string) => void;
   user: AuthenticatedUser;
   onLogout: () => void;
+  onViewHome?: () => void;
   pendingApprovalsCount: number;
   runtimeMode: string;
   children: ReactNode;
@@ -87,9 +94,18 @@ export function ControlTowerLayout({
       title: "Intelligence & Config",
       items: [
         { key: "analytics", label: "Analytics & Reports", icon: BarChart3 },
+        { key: "evals", label: "AgentProof Evals", icon: Sparkles },
         { key: "settings", label: "Settings", icon: Settings },
       ],
     },
+    ...(user.role === "admin"
+      ? [
+          {
+            title: "Administration",
+            items: [{ key: "admin" as const, label: "Admin Panel", icon: ShieldAlert }],
+          },
+        ]
+      : []),
   ];
 
   const renderNav = (closeDrawer?: () => void) => (
@@ -238,6 +254,13 @@ export function ControlTowerLayout({
                   {user.role}
                 </span>
               </div>
+
+              {onViewHome && (
+                <PillButton variant="outline" size="sm" onClick={onViewHome} aria-label="Public Home">
+                  <Home className="size-3.5" />
+                  Home
+                </PillButton>
+              )}
 
               <PillButton variant="outline" size="sm" onClick={onLogout} aria-label="Sign out">
                 <LogOut className="size-3.5" />

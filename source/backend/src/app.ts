@@ -15,6 +15,8 @@ import { governanceRoutes } from "./api/governanceRoutes.js";
 import { approvalRoutes } from "./api/approvalRoutes.js";
 import { analyticsRoutes } from "./api/analyticsRoutes.js";
 import { settingsRoutes } from "./api/settingsRoutes.js";
+import { adminRoutes } from "./api/adminRoutes.js";
+import { evalRoutes } from "./api/evalRoutes.js";
 
 export async function buildApp(opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
   const app = Fastify({
@@ -96,6 +98,8 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   await app.register(approvalRoutes);
   await app.register(analyticsRoutes);
   await app.register(settingsRoutes);
+  await app.register(adminRoutes);
+  await app.register(evalRoutes);
 
   return app;
 }

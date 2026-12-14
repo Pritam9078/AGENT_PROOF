@@ -3,12 +3,15 @@ import { z } from "zod";
 import {
   createPolicy,
   listAuditLogs,
+  listGuardrailScans,
   listPolicies,
   listPolicyAlerts,
   resolvePolicyAlert,
   togglePolicy,
   verifyAuditChain,
 } from "../services/governanceService.js";
+import { exportAuditBundle } from "../services/adminService.js";
+import { scanPromptAndPayload } from "../governance/guardrailScanner.js";
 import { ROLE_CAPABILITIES } from "../governance/capabilities.js";
 import { requireCap } from "./authMiddleware.js";
 
@@ -26,17 +29,19 @@ const policySchema = z.object({
 
 export async function governanceRoutes(app: FastifyInstance) {
   app.get("/api/v1/governance", { preHandler: requireCap("governance.view") }, async (req) => {
-    const [policies, alerts, auditLogs, chainStatus] = await Promise.all([
+    const [policies, alerts, auditLogs, chainStatus, guardrailScans] = await Promise.all([
       listPolicies(req.actor.workspaceId),
       listPolicyAlerts(req.actor.workspaceId),
       listAuditLogs(req.actor.workspaceId, 80),
       verifyAuditChain(req.actor.workspaceId),
+      listGuardrailScans(req.actor.workspaceId, 30),
     ]);
     return {
       policies,
       alerts,
       auditLogs,
       chainStatus,
+      guardrailScans,
       roleMatrix: ROLE_CAPABILITIES,
     };
   });
@@ -60,5 +65,45 @@ export async function governanceRoutes(app: FastifyInstance) {
 
   app.get("/api/v1/governance/audit/verify", { preHandler: requireCap("governance.view") }, async (req) => {
     return verifyAuditChain(req.actor.workspaceId);
+  });
+
+  app.get("/api/v1/governance/audit/export", { preHandler: requireCap("governance.view") }, async (req, reply) => {
+    const q = req.query as { format?: string };
+    const bundle = await exportAuditBundle(req.actor.workspaceId);
+    if (q.format === "csv") {
+      const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const header = "seq,id,actor_type,actor_name,action,resource_type,resource_id,outcome,event_hash,prev_hash,created_at";
+      const rows = bundle.records.map((r) =>
+        [
+          r.seq,
+          r.id,
+          r.actorType,
+          r.actorName,
+          r.action,
+          r.resourceType,
+          r.resourceId,
+          r.outcome,
+          r.eventHash,
+          r.prevHash,
+          r.createdAt,
+        ]
+          .map(esc)
+          .join(","),
+      );
+      return reply
+        .header("Content-Type", "text/csv; charset=utf-8")
+        .header("Content-Disposition", `attachment; filename="agentproof-audit-${req.actor.workspaceId}.csv"`)
+        .send([header, ...rows].join("\n"));
+    }
+
+    return reply
+      .header("Content-Type", "application/json; charset=utf-8")
+      .header("Content-Disposition", `attachment; filename="agentproof-certificate-${req.actor.workspaceId}.json"`)
+      .send(bundle);
+  });
+
+  app.post("/api/v1/public/guardrail-scan", async (req) => {
+    const body = z.object({ prompt: z.string().max(2000).default("") }).parse(req.body ?? {});
+    return scanPromptAndPayload(body.prompt);
   });
 }

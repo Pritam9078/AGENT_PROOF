@@ -257,3 +257,50 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
   expires_at   TEXT NOT NULL,
   created_at   TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS guardrail_scans (
+  id            TEXT PRIMARY KEY,
+  workspace_id  TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  run_id        TEXT,
+  source        TEXT NOT NULL, -- workflow_input | sandbox | a2a
+  verdict       TEXT NOT NULL, -- clean | flagged | blocked
+  risk_level    TEXT NOT NULL, -- low | medium | high | critical
+  findings_json TEXT NOT NULL DEFAULT '[]',
+  input_preview TEXT NOT NULL,
+  created_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS eval_runs (
+  id                   TEXT PRIMARY KEY,
+  workspace_id         TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  scenario_name        TEXT NOT NULL,
+  prompt               TEXT NOT NULL,
+  baseline_agent_id    TEXT NOT NULL,
+  baseline_agent_name  TEXT NOT NULL,
+  baseline_model       TEXT NOT NULL,
+  candidate_agent_id   TEXT NOT NULL,
+  candidate_agent_name TEXT NOT NULL,
+  candidate_model      TEXT NOT NULL,
+  baseline_score       INTEGER NOT NULL,
+  candidate_score      INTEGER NOT NULL,
+  baseline_latency_ms  INTEGER NOT NULL,
+  candidate_latency_ms INTEGER NOT NULL,
+  baseline_tokens      INTEGER NOT NULL,
+  candidate_tokens     INTEGER NOT NULL,
+  winner               TEXT NOT NULL, -- baseline | candidate | tie
+  detail_json          TEXT NOT NULL DEFAULT '{}',
+  created_by           TEXT NOT NULL,
+  created_at           TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS workspace_webhooks (
+  workspace_id    TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
+  webhook_url     TEXT NOT NULL DEFAULT '',
+  enabled         INTEGER NOT NULL DEFAULT 0,
+  on_failure      INTEGER NOT NULL DEFAULT 1,
+  on_policy_block INTEGER NOT NULL DEFAULT 1,
+  on_hitl         INTEGER NOT NULL DEFAULT 1,
+  last_status     TEXT,
+  last_sent_at    TEXT,
+  updated_at      TEXT NOT NULL
+);

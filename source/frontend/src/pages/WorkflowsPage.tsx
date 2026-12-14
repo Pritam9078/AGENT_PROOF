@@ -11,7 +11,7 @@ import {
   StatusBadge,
 } from "@/components/ap/Kit";
 import { Modal } from "@/components/ui/Modal";
-import { apiRequest } from "@/services/api";
+import { apiRequest, apiStreamPost } from "@/services/api";
 import type { AgentItem, WorkflowDef, WorkflowNodeDef, WorkflowRun } from "@/types";
 
 export function WorkflowsPage({
@@ -30,6 +30,7 @@ export function WorkflowsPage({
 
   const [runInput, setRunInput] = useState("Analyze weekly cluster anomalies and validate remediation");
   const [executingId, setExecutingId] = useState<string | null>(null);
+  const [streamEvents, setStreamEvents] = useState<Array<{ event: string; label: string }>>([]);
 
   // Create workflow modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -65,13 +66,41 @@ export function WorkflowsPage({
 
   const handleExecute = async (workflowId: string) => {
     setExecutingId(workflowId);
+    setStreamEvents([{ event: "connecting", label: "Opening SSE execution stream…" }]);
     try {
-      const run = await apiRequest<WorkflowRun>(`/workflows/${workflowId}/execute`, {
-        method: "POST",
-        body: JSON.stringify({ inputSummary: runInput }),
+      let finalRun: WorkflowRun | null = null;
+      await apiStreamPost(`/workflows/${workflowId}/execute-stream`, { inputSummary: runInput }, (evt, data) => {
+        if (evt === "run_started") {
+          setStreamEvents((p) => [...p, { event: evt, label: `Run ${data.runId} dispatched (${data.stepsTotal} steps)` }]);
+        } else if (evt === "guardrail") {
+          setStreamEvents((p) => [
+            ...p,
+            { event: evt, label: `Guardrail scan: ${String(data.verdict).toUpperCase()} — ${data.summary}` },
+          ]);
+        } else if (evt === "step_started") {
+          setStreamEvents((p) => [
+            ...p,
+            { event: evt, label: `Running ${data.agentName} (${data.toolName}) [Group ${data.group}]…` },
+          ]);
+        } else if (evt === "a2a_message") {
+          setStreamEvents((p) => [...p, { event: evt, label: `A2A Handoff: ${data.fromAgent} → ${data.toAgent}` }]);
+        } else if (evt === "step_finished") {
+          setStreamEvents((p) => [
+            ...p,
+            { event: evt, label: `${data.agentName}: ${data.status} (${data.tokens ?? 0} tok · ${data.latencyMs ?? 0} ms)` },
+          ]);
+        } else if (evt === "run_completed" && data?.run) {
+          finalRun = data.run as WorkflowRun;
+        } else if (evt === "run_error") {
+          throw new Error(data?.message ?? "Stream execution failed");
+        }
       });
-      toast.success(`Run ${run.id} status: ${run.status.replace(/_/g, " ")}`);
-      setSelectedRun(run);
+
+      if (finalRun) {
+        const completed = finalRun as WorkflowRun;
+        toast.success(`Run ${completed.id} status: ${completed.status.replace(/_/g, " ")}`);
+        setSelectedRun(completed);
+      }
       onWorkflowChanged?.();
       load();
     } catch (e: any) {
@@ -207,12 +236,29 @@ export function WorkflowsPage({
                   disabled={executingId === wf.id}
                   onClick={() => handleExecute(wf.id)}
                 >
-                  <Play className="size-3.5" /> {executingId === wf.id ? "Running…" : "Execute"}
+                  <Play className="size-3.5" /> {executingId === wf.id ? "Streaming…" : "Execute"}
                 </PillButton>
               </div>
             </div>
           ))}
         </div>
+
+        {streamEvents.length > 0 && (
+          <div className="mt-5 rounded-2xl border bg-secondary/40 p-4">
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <span>Live Execution Stream (SSE)</span>
+              {executingId && <span className="text-primary animate-pulse">Streaming…</span>}
+            </div>
+            <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+              {streamEvents.map((ev, idx) => (
+                <div key={idx} className="flex items-center gap-2 rounded-xl border bg-card px-3 py-1.5 text-xs">
+                  <span className="mono rounded bg-secondary px-1.5 py-0.5 text-[10px] uppercase">{ev.event}</span>
+                  <span className="truncate text-foreground">{ev.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Run History + Live Execution & A2A Inspector */}

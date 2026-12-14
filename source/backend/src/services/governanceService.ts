@@ -280,3 +280,15 @@ export async function resolvePolicyAlert(workspaceId: string, alertId: string, a
   });
   return db.get(`SELECT * FROM policy_alerts WHERE id = ?`, [alertId]);
 }
+
+export async function listGuardrailScans(workspaceId: string, limit = 30) {
+  const db = getDb();
+  const rows = await db.all(
+    `SELECT * FROM guardrail_scans WHERE workspace_id = ? ORDER BY created_at DESC LIMIT ?`,
+    [workspaceId, limit],
+  );
+  return rows.map((r) => ({
+    ...r,
+    findings: JSON.parse(r.findings_json || "[]"),
+  }));
+}

@@ -141,3 +141,94 @@ export async function apiHealth(): Promise<{ status: string; runtimeMode: string
   const res = await fetch(`${API_BASE}/api/health`);
   return res.json();
 }
+
+export async function publicGuardrailScan(prompt: string): Promise<{
+  verdict: "clean" | "flagged" | "blocked";
+  riskLevel: string;
+  summary: string;
+  findings: Array<{ category: string; rule: string; severity: string; matchedSnippet: string }>;
+}> {
+  const res = await fetch(`${API_BASE}/api/v1/public/guardrail-scan`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt }),
+  });
+  return res.json();
+}
+
+export async function apiDownload(path: string, filename: string): Promise<void> {
+  const headers = new Headers();
+  const token = getStoredToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  headers.set("x-workspace-id", currentSession.workspaceId);
+
+  const res = await fetch(`${API_BASE}/api/v1${path}`, { headers });
+  if (!res.ok) {
+    throw new Error(`Export failed (${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export async function apiStreamPost(
+  path: string,
+  body: unknown,
+  onEvent: (event: string, data: any) => void,
+): Promise<void> {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  const token = getStoredToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  headers.set("x-workspace-id", currentSession.workspaceId);
+
+  const res = await fetch(`${API_BASE}/api/v1${path}`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+  });
+  if (!res.ok || !res.body) {
+    const txt = await res.text();
+    let msg = `Stream failed (${res.status})`;
+    try {
+      const parsed = JSON.parse(txt);
+      if (parsed?.message) msg = parsed.message;
+    } catch {
+      // ignore
+    }
+    throw new Error(msg);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    const frames = buffer.split("\n\n");
+    buffer = frames.pop() ?? "";
+    for (const frame of frames) {
+      let evtName = "message";
+      const dataLines: string[] = [];
+      for (const line of frame.split("\n")) {
+        if (line.startsWith("event:")) evtName = line.slice(6).trim();
+        else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+      }
+      if (dataLines.length > 0) {
+        try {
+          onEvent(evtName, JSON.parse(dataLines.join("\n")));
+        } catch {
+          onEvent(evtName, dataLines.join("\n"));
+        }
+      }
+    }
+  }
+}

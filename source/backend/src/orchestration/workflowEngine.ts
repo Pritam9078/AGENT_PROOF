@@ -3,10 +3,14 @@ import { newId, newTraceId } from "../core/ids.js";
 import { nowIso } from "../core/time.js";
 import { notFound, badRequest } from "../core/errors.js";
 import { evaluateExecutionPolicy } from "../governance/policyEngine.js";
+import { scanPromptAndPayload } from "../governance/guardrailScanner.js";
 import { resolveModelProvider } from "../integrations/llm/index.js";
 import { recordLog, recordSpan, upsertTrace } from "../observability/telemetryService.js";
 import { appendAuditEvent, listPolicies, recordPolicyAlert } from "../services/governanceService.js";
+import { dispatchWorkspaceWebhook } from "../services/webhookService.js";
 import { mapAgentRow } from "../services/agentService.js";
+
+export type WorkflowStreamEmitter = (evt: { event: string; data: Record<string, unknown> }) => void;
 
 export interface WorkflowNodeDef {
   stepKey: string;
@@ -49,6 +53,7 @@ async function executeSingleStep(params: {
   contextSummary: string;
   skipHitlCheck?: boolean;
   forceFailOverride?: boolean;
+  onEvent?: WorkflowStreamEmitter;
 }): Promise<{
   status: "completed" | "awaiting_approval" | "failed" | "blocked";
   outputText: string;
@@ -58,7 +63,7 @@ async function executeSingleStep(params: {
   error?: string;
 }> {
   const db = getDb();
-  const { workspaceId, runId, workflowName, traceId, step, contextSummary, skipHitlCheck, forceFailOverride } = params;
+  const { workspaceId, runId, workflowName, traceId, step, contextSummary, skipHitlCheck, forceFailOverride, onEvent } = params;
   const agentRow = await db.get(`SELECT * FROM agents WHERE id = ? AND workspace_id = ?`, [step.agent_id, workspaceId]);
   if (!agentRow) {
     throw notFound(`Agent ${step.agent_id}`);
@@ -66,6 +71,16 @@ async function executeSingleStep(params: {
   const agent = mapAgentRow(agentRow);
   const startedAt = nowIso();
   await db.run(`UPDATE workflow_steps SET status = 'running', started_at = ? WHERE id = ?`, [startedAt, step.id]);
+  onEvent?.({
+    event: "step_started",
+    data: {
+      stepKey: step.step_key,
+      agentName: agent.name,
+      taskTitle: step.task_title,
+      toolName: step.tool_name,
+      group: step.execution_group,
+    },
+  });
 
   const estTokens = 850 + step.task_title.length * 14;
   const estCost = Number(((estTokens / 1000) * 0.0005).toFixed(5));
@@ -142,6 +157,16 @@ async function executeSingleStep(params: {
     });
 
     await updateAgentStats(agent.id, 12, false);
+    dispatchWorkspaceWebhook({
+      workspaceId,
+      eventType: "governance.blocked",
+      title: `Policy blocked ${step.tool_name}`,
+      detail: { runId, agentName: agent.name, toolName: step.tool_name, error: errMsg },
+    }).catch(() => {});
+    onEvent?.({
+      event: "step_finished",
+      data: { stepKey: step.step_key, agentName: agent.name, status: "blocked", tokens: 0, latencyMs: 12, error: errMsg },
+    });
     return { status: "blocked", outputText: "", tokens: 0, cost: 0, latency: 12, error: errMsg };
   }
 
@@ -220,6 +245,16 @@ async function executeSingleStep(params: {
       detail: { workflowName, tool: step.tool_name, riskLevel: evalResult.riskLevel },
     });
 
+    dispatchWorkspaceWebhook({
+      workspaceId,
+      eventType: "approval.requested",
+      title: `HITL approval required for ${step.tool_name}`,
+      detail: { approvalId, runId, agentName: agent.name, toolName: step.tool_name, riskLevel: evalResult.riskLevel },
+    }).catch(() => {});
+    onEvent?.({
+      event: "step_finished",
+      data: { stepKey: step.step_key, agentName: agent.name, status: "awaiting_approval", tokens: 0, latencyMs: 18 },
+    });
     return { status: "awaiting_approval", outputText: "", tokens: 0, cost: 0, latency: 18 };
   }
 
@@ -274,6 +309,17 @@ async function executeSingleStep(params: {
     });
 
     await updateAgentStats(agent.id, result.latencyMs, true);
+    onEvent?.({
+      event: "step_finished",
+      data: {
+        stepKey: step.step_key,
+        agentName: agent.name,
+        status: "completed",
+        tokens: totalStepTokens,
+        latencyMs: result.latencyMs,
+        outputSummary: result.summary,
+      },
+    });
     return {
       status: "completed",
       outputText: result.summary,
@@ -325,6 +371,10 @@ async function executeSingleStep(params: {
     });
 
     await updateAgentStats(agent.id, 140, false);
+    onEvent?.({
+      event: "step_finished",
+      data: { stepKey: step.step_key, agentName: agent.name, status: "failed", tokens: 120, latencyMs: 140, error: errMsg },
+    });
     return { status: "failed", outputText: "", tokens: 120, cost: 0.0001, latency: 140, error: errMsg };
   }
 }
@@ -334,6 +384,7 @@ async function drivePendingGroups(params: {
   runId: string;
   approvedStepId?: string;
   forceFailStepId?: string;
+  onEvent?: WorkflowStreamEmitter;
 }) {
   const db = getDb();
   const run = await db.get(`SELECT * FROM workflow_runs WHERE id = ? AND workspace_id = ?`, [
@@ -387,6 +438,15 @@ async function drivePendingGroups(params: {
               nowIso(),
             ],
           );
+          params.onEvent?.({
+            event: "a2a_message",
+            data: {
+              fromAgent,
+              toAgent: st.agent_name,
+              messageType: "handoff",
+              summary: `Delegated "${st.task_title}" (group ${grp})`,
+            },
+          });
         }
       }
     }
@@ -402,6 +462,7 @@ async function drivePendingGroups(params: {
           contextSummary: rollingContext,
           skipHitlCheck: Boolean(params.approvedStepId && st.id === params.approvedStepId),
           forceFailOverride: params.forceFailStepId ? st.id === params.forceFailStepId : undefined,
+          onEvent: params.onEvent,
         }),
       ),
     );
@@ -414,9 +475,10 @@ async function drivePendingGroups(params: {
 
     const failed = results.find((r) => r.status === "failed" || r.status === "blocked");
     if (failed) {
+      const errText = failed.error ?? "Step failed";
       await db.run(
         `UPDATE workflow_runs SET status = 'failed', total_tokens = ?, estimated_cost = ?, duration_ms = ?, error_message = ?, completed_at = ? WHERE id = ?`,
-        [totalTokens, totalCost, totalLatency, failed.error ?? "Step failed", nowIso(), params.runId],
+        [totalTokens, totalCost, totalLatency, errText, nowIso(), params.runId],
       );
       await upsertTrace({
         traceId: run.trace_id,
@@ -430,6 +492,12 @@ async function drivePendingGroups(params: {
         latencyMs: totalLatency,
         runtimeMode: provCfg.mode,
       });
+      dispatchWorkspaceWebhook({
+        workspaceId: params.workspaceId,
+        eventType: "workflow.failed",
+        title: `Workflow failed: ${run.workflow_name}`,
+        detail: { runId: params.runId, error: errText },
+      }).catch(() => {});
       return;
     }
 
@@ -495,6 +563,7 @@ export async function startWorkflowExecution(params: {
   inputSummary: string;
   actorName: string;
   triggerSource?: string;
+  onEvent?: WorkflowStreamEmitter;
 }) {
   const db = getDb();
   const wf = await db.get(`SELECT * FROM workflows WHERE id = ? AND workspace_id = ?`, [
@@ -516,6 +585,11 @@ export async function startWorkflowExecution(params: {
      VALUES (?, ?, ?, ?, ?, ?, ?, 'running', 0, 0, 0, ?)`,
     [runId, params.workspaceId, wf.id, wf.name, traceId, params.triggerSource ?? "manual", params.inputSummary, startedAt],
   );
+
+  params.onEvent?.({
+    event: "run_started",
+    data: { runId, traceId, workflowName: wf.name, stepsTotal: nodes.length },
+  });
 
   const firstAgent = await db.get(`SELECT name FROM agents WHERE id = ?`, [nodes[0].agentId]);
   await upsertTrace({
@@ -575,7 +649,87 @@ export async function startWorkflowExecution(params: {
     detail: { workflowId: wf.id, workflowName: wf.name, traceId },
   });
 
-  await drivePendingGroups({ workspaceId: params.workspaceId, runId });
+  // Deterministic Prompt Injection / Secret / PII Guardrail Scan
+  const guardrail = scanPromptAndPayload(params.inputSummary);
+  await db.run(
+    `INSERT INTO guardrail_scans (id, workspace_id, run_id, source, verdict, risk_level, findings_json, input_preview, created_at)
+     VALUES (?, ?, ?, 'workflow_input', ?, ?, ?, ?, ?)`,
+    [
+      newId("grd"),
+      params.workspaceId,
+      runId,
+      guardrail.verdict,
+      guardrail.riskLevel,
+      JSON.stringify(guardrail.findings),
+      params.inputSummary.slice(0, 140),
+      nowIso(),
+    ],
+  );
+  params.onEvent?.({
+    event: "guardrail",
+    data: { verdict: guardrail.verdict, riskLevel: guardrail.riskLevel, findings: guardrail.findings, summary: guardrail.summary },
+  });
+
+  if (guardrail.verdict === "blocked") {
+    const errMsg = `Guardrail blocked workflow input: ${guardrail.summary}`;
+    await db.run(
+      `UPDATE workflow_steps SET status = 'blocked', error_message = ?, completed_at = ? WHERE run_id = ?`,
+      [errMsg, nowIso(), runId],
+    );
+    await db.run(
+      `UPDATE workflow_runs SET status = 'failed', error_message = ?, completed_at = ? WHERE id = ?`,
+      [errMsg, nowIso(), runId],
+    );
+    await upsertTrace({
+      traceId,
+      workspaceId: params.workspaceId,
+      runId,
+      workflowName: wf.name,
+      primaryAgent: "GuardrailScanner",
+      status: "error",
+      totalTokens: 0,
+      costUsd: 0,
+      latencyMs: 5,
+      runtimeMode: providerCfg.mode,
+    });
+    await recordLog({
+      workspaceId: params.workspaceId,
+      traceId,
+      runId,
+      agentName: "GuardrailScanner",
+      level: "error",
+      eventType: "guardrail.blocked",
+      message: errMsg,
+      meta: { findings: guardrail.findings },
+    });
+    await recordPolicyAlert({
+      workspaceId: params.workspaceId,
+      policyName: "Guardrail Scanner",
+      agentName: firstAgent?.name ?? "WorkflowEngine",
+      severity: guardrail.riskLevel,
+      title: `Guardrail blocked prompt in ${wf.name}`,
+      detail: errMsg,
+    });
+    await appendAuditEvent({
+      workspaceId: params.workspaceId,
+      actorType: "system",
+      actorName: "GuardrailScanner",
+      action: "guardrail.blocked",
+      resourceType: "workflow_run",
+      resourceId: runId,
+      outcome: "deny",
+      detail: { findings: guardrail.findings },
+    });
+    dispatchWorkspaceWebhook({
+      workspaceId: params.workspaceId,
+      eventType: "governance.blocked",
+      title: `Guardrail blocked ${wf.name}`,
+      detail: { runId, findings: guardrail.findings },
+    }).catch(() => {});
+    return db.get(`SELECT * FROM workflow_runs WHERE id = ?`, [runId]);
+  }
+
+  await drivePendingGroups({ workspaceId: params.workspaceId, runId, onEvent: params.onEvent });
   return db.get(`SELECT * FROM workflow_runs WHERE id = ?`, [runId]);
 }
 

@@ -52,6 +52,53 @@ export async function workflowRoutes(app: FastifyInstance) {
     return reply.code(201).send(await getWorkflowRun(req.actor.workspaceId, run.id));
   });
 
+  app.post(
+    "/api/v1/workflows/:workflowId/execute-stream",
+    { preHandler: requireCap("workflows.execute") },
+    async (req, reply) => {
+      const { workflowId } = req.params as { workflowId: string };
+      const body = z
+        .object({
+          inputSummary: z.string().trim().min(3).max(500).default("Live streaming orchestration run"),
+        })
+        .parse(req.body ?? {});
+
+      const origin = String(req.headers.origin ?? "");
+      reply.hijack();
+      const headers: Record<string, string> = {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        Connection: "keep-alive",
+      };
+      if (origin) {
+        headers["Access-Control-Allow-Origin"] = origin;
+        headers["Access-Control-Allow-Credentials"] = "true";
+      }
+      reply.raw.writeHead(200, headers);
+
+      const writeEvent = (event: string, data: unknown) => {
+        reply.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      };
+
+      try {
+        const run = await startWorkflowExecution({
+          workspaceId: req.actor.workspaceId,
+          workflowId,
+          inputSummary: body.inputSummary,
+          actorName: req.actor.userName,
+          triggerSource: "stream",
+          onEvent: ({ event, data }) => writeEvent(event, data),
+        });
+        const fullRun = await getWorkflowRun(req.actor.workspaceId, run.id);
+        writeEvent("run_completed", { run: fullRun });
+      } catch (err: any) {
+        writeEvent("run_error", { message: err?.message ?? "Execution failed" });
+      } finally {
+        reply.raw.end();
+      }
+    },
+  );
+
   app.get("/api/v1/workflow-runs/:runId", { preHandler: requireCap("workflows.view") }, async (req) => {
     const { runId } = req.params as { runId: string };
     return getWorkflowRun(req.actor.workspaceId, runId);
