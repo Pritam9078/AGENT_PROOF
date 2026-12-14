@@ -51,6 +51,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
       cb(null, allowed);
     },
     credentials: true,
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["content-type", "authorization", "x-workspace-id", "x-operator-role", "x-operator-name"],
   });
 
