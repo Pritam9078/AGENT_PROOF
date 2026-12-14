@@ -362,13 +362,6 @@ export function ControlTowerLayout({
                 </span>
               </div>
 
-              {onViewHome && (
-                <PillButton variant="outline" size="sm" onClick={onViewHome} aria-label="Public Home">
-                  <Home className="size-3.5" />
-                  <span className="hidden sm:inline">Home</span>
-                </PillButton>
-              )}
-
               <PillButton
                 variant="outline"
                 size="sm"
