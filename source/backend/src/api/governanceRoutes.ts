@@ -1,8 +1,10 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
+  anchorAuditCheckpointOnChain,
   appendAuditEvent,
   createPolicy,
+  getBlockchainOverview,
   listAuditLogs,
   listGuardrailScans,
   listPolicies,
@@ -30,12 +32,13 @@ const policySchema = z.object({
 
 export async function governanceRoutes(app: FastifyInstance) {
   app.get("/api/v1/governance", { preHandler: requireCap("governance.view") }, async (req) => {
-    const [policies, alerts, auditLogs, chainStatus, guardrailScans] = await Promise.all([
+    const [policies, alerts, auditLogs, chainStatus, guardrailScans, blockchain] = await Promise.all([
       listPolicies(req.actor.workspaceId),
       listPolicyAlerts(req.actor.workspaceId),
       listAuditLogs(req.actor.workspaceId, 80),
       verifyAuditChain(req.actor.workspaceId),
       listGuardrailScans(req.actor.workspaceId, 30),
+      getBlockchainOverview(req.actor.workspaceId),
     ]);
     return {
       policies,
@@ -43,6 +46,7 @@ export async function governanceRoutes(app: FastifyInstance) {
       auditLogs,
       chainStatus,
       guardrailScans,
+      blockchain,
       roleMatrix: ROLE_CAPABILITIES,
     };
   });
@@ -66,6 +70,15 @@ export async function governanceRoutes(app: FastifyInstance) {
 
   app.get("/api/v1/governance/audit/verify", { preHandler: requireCap("governance.view") }, async (req) => {
     return verifyAuditChain(req.actor.workspaceId);
+  });
+
+  app.get("/api/v1/governance/blockchain", { preHandler: requireCap("governance.view") }, async (req) => {
+    return getBlockchainOverview(req.actor.workspaceId);
+  });
+
+  app.post("/api/v1/governance/audit/anchor", { preHandler: requireCap("governance.manage") }, async (req, reply) => {
+    const anchored = await anchorAuditCheckpointOnChain(req.actor.workspaceId, req.actor.userName);
+    return reply.code(201).send(anchored);
   });
 
   app.post("/api/v1/governance/pqc/verify", { preHandler: requireCap("governance.view") }, async (req) => {

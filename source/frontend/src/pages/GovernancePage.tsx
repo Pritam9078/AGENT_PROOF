@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Download, FileJson, Plus, ShieldCheck } from "lucide-react";
+import { Blocks, CheckCircle2, Download, FileJson, Plus, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import {
   ErrorState,
@@ -70,6 +70,33 @@ interface GovernanceResponse {
     input_preview: string;
     created_at: string;
   }>;
+  blockchain?: {
+    adapterKind: "memory" | "evm";
+    chainId: string;
+    addresses: {
+      identityRegistry: string | null;
+      assetRegistry: string | null;
+      agentRegistry: string | null;
+      proofRegistry: string | null;
+    };
+    anchors: Array<{
+      id: string;
+      anchor_kind: string;
+      commitment: string;
+      subject_commitment: string;
+      pqc_digest_commitment: string;
+      sha256_head: string;
+      sha3_head: string;
+      record_count: number;
+      tx_hash: string;
+      block_number: number;
+      chain_id: string;
+      contract_address: string | null;
+      simulated: boolean;
+      anchored_by: string;
+      created_at: string;
+    }>;
+  };
   roleMatrix: Record<string, string[]>;
 }
 
@@ -78,6 +105,7 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [anchoring, setAnchoring] = useState(false);
 
   // Create policy form
   const [name, setName] = useState("");
@@ -137,6 +165,26 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
       load();
     } catch (e: any) {
       toast.error(e.message);
+    }
+  };
+
+  const anchorCheckpoint = async () => {
+    setAnchoring(true);
+    try {
+      const res = await apiRequest<{
+        tx_hash: string;
+        block_number: number;
+        chain_id: string;
+        simulated: boolean;
+      }>("/governance/audit/anchor", { method: "POST" });
+      toast.success(
+        `${res.simulated ? "Simulated" : "EVM"} anchor block #${res.block_number} (Chain ${res.chain_id}): ${res.tx_hash.slice(0, 14)}…`,
+      );
+      load();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setAnchoring(false);
     }
   };
 
@@ -234,6 +282,9 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
             <PillButton variant="outline" onClick={verifyChain}>
               <ShieldCheck className="size-4" /> Verify Audit Chain
             </PillButton>
+            <PillButton variant="outline" onClick={anchorCheckpoint} disabled={anchoring}>
+              <Blocks className="size-4" /> {anchoring ? "Anchoring…" : "Anchor On-Chain"}
+            </PillButton>
             <PillButton onClick={() => setCreateOpen(true)}>
               <Plus className="size-4" /> New Policy
             </PillButton>
@@ -306,6 +357,69 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
           </div>
         )}
       </div>
+
+      {/* On-Chain EVM Anchoring (Solidity Registries + Keccak-256 / ECDSA) */}
+      {data.blockchain && (
+        <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs space-y-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <SectionHeading
+                title="EVM On-Chain Anchoring (Solidity Registries)"
+                description="Classical Keccak-256 + ECDSA proof & agent commitments synced from Hardhat contracts alongside the PQC database ledger."
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="mono rounded-full border bg-secondary/60 px-3 py-1 font-medium text-foreground">
+                Chain ID: {data.blockchain.chainId}
+              </span>
+              <StatusBadge
+                status={data.blockchain.adapterKind === "evm" ? "active" : "simulated"}
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+            {[
+              ["ProofRegistry.sol", data.blockchain.addresses.proofRegistry],
+              ["AgentRegistry.sol", data.blockchain.addresses.agentRegistry],
+              ["IdentityRegistry.sol", data.blockchain.addresses.identityRegistry],
+              ["AssetRegistry.sol", data.blockchain.addresses.assetRegistry],
+            ].map(([label, addr]) => (
+              <div key={label} className="min-w-0 rounded-2xl border bg-secondary/35 p-3">
+                <div className="font-medium text-foreground">{label}</div>
+                <div className="mono mt-1 break-all text-[11px] text-muted-foreground">
+                  {addr || "Not configured in .env"}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {data.blockchain.anchors.length > 0 && (
+            <div className="space-y-2 border-t pt-3">
+              <div className="text-xs font-medium text-muted-foreground">
+                Recent Anchored Commitments ({data.blockchain.anchors.length})
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {data.blockchain.anchors.slice(0, 4).map((anc) => (
+                  <div key={anc.id} className="min-w-0 rounded-2xl border bg-secondary/25 p-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="mono font-medium text-foreground">{anc.anchor_kind}</span>
+                      <StatusBadge status={anc.simulated ? "pending" : "verified"} />
+                    </div>
+                    <div className="mono mt-1 break-all text-[11px] text-muted-foreground">
+                      Tx: {anc.tx_hash}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-[11px] text-muted-foreground">
+                      <span>Block #{anc.block_number} · Chain {anc.chain_id}</span>
+                      <span>{fmtTime(anc.created_at)}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Policies */}
       <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6">

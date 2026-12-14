@@ -1,6 +1,7 @@
 import { getDb } from "../database/client.js";
 import { computeAuditHash } from "../core/hash.js";
 import { generateWorkspacePqcAttestation } from "../core/pqc.js";
+import { getBlockchainAdapter, toCommitment } from "../integrations/blockchain/index.js";
 import { newId } from "../core/ids.js";
 import { nowIso } from "../core/time.js";
 import { notFound } from "../core/errors.js";
@@ -362,4 +363,92 @@ export async function listGuardrailScans(workspaceId: string, limit = 30) {
     ...r,
     findings: JSON.parse(r.findings_json || "[]"),
   }));
+}
+
+export async function getBlockchainOverview(workspaceId: string) {
+  const db = getDb();
+  const adapter = getBlockchainAdapter();
+  const anchors = await db.all(
+    `SELECT * FROM blockchain_anchors WHERE workspace_id = ? ORDER BY created_at DESC LIMIT 20`,
+    [workspaceId],
+  );
+  return {
+    adapterKind: adapter.kind,
+    chainId: adapter.chainId,
+    addresses: adapter.addresses,
+    anchors: anchors.map((a) => ({
+      ...a,
+      simulated: Boolean(a.simulated),
+    })),
+  };
+}
+
+export async function anchorAuditCheckpointOnChain(workspaceId: string, actorName: string) {
+  const db = getDb();
+  const chainStatus = await verifyAuditChain(workspaceId);
+  if (!chainStatus.valid) {
+    throw new Error("Cannot anchor broken audit chain on-chain");
+  }
+
+  const adapter = getBlockchainAdapter();
+  const ts = nowIso();
+  const commitment = toCommitment(
+    `ap-proof:${workspaceId}:${chainStatus.checkedCount}:${chainStatus.headHash}:${ts}`,
+  );
+  const subjectCommitment = toCommitment(`workspace:${workspaceId}`);
+  const pqcDigestCommitment = toCommitment(`sha3-512:${chainStatus.pqc.sha3HeadHash}`);
+
+  const receipt = await adapter.anchorProof({
+    commitment,
+    subjectCommitment,
+    pqcDigestCommitment,
+  });
+
+  const id = newId("anc");
+  await db.run(
+    `INSERT INTO blockchain_anchors
+     (id, workspace_id, anchor_kind, commitment, subject_commitment, pqc_digest_commitment, sha256_head, sha3_head, record_count, tx_hash, block_number, chain_id, contract_address, simulated, anchored_by, created_at)
+     VALUES (?, ?, 'audit_checkpoint', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      workspaceId,
+      commitment,
+      subjectCommitment,
+      pqcDigestCommitment,
+      chainStatus.headHash,
+      chainStatus.pqc.sha3HeadHash,
+      chainStatus.checkedCount,
+      receipt.txHash,
+      receipt.blockNumber,
+      receipt.chainId,
+      adapter.addresses.proofRegistry,
+      receipt.simulated ? 1 : 0,
+      actorName,
+      ts,
+    ],
+  );
+
+  await appendAuditEvent({
+    workspaceId,
+    actorType: "user",
+    actorName,
+    action: "blockchain.proof_anchored",
+    resourceType: "blockchain_anchor",
+    resourceId: id,
+    outcome: "allow",
+    detail: {
+      adapterKind: adapter.kind,
+      chainId: receipt.chainId,
+      blockNumber: receipt.blockNumber,
+      txHash: receipt.txHash,
+      simulated: receipt.simulated,
+      commitment,
+    },
+  });
+
+  const saved = await db.get(`SELECT * FROM blockchain_anchors WHERE id = ?`, [id]);
+  return {
+    ...saved,
+    simulated: Boolean(saved?.simulated),
+  };
 }

@@ -314,3 +314,22 @@ CREATE TABLE IF NOT EXISTS workspace_pqc_keys (
   created_at         TEXT NOT NULL,
   updated_at         TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS blockchain_anchors (
+  id                    TEXT PRIMARY KEY,
+  workspace_id          TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  anchor_kind           TEXT NOT NULL,
+  commitment            TEXT NOT NULL,
+  subject_commitment    TEXT NOT NULL,
+  pqc_digest_commitment TEXT NOT NULL,
+  sha256_head           TEXT NOT NULL,
+  sha3_head             TEXT NOT NULL,
+  record_count          INTEGER NOT NULL DEFAULT 0,
+  tx_hash               TEXT NOT NULL,
+  block_number          INTEGER NOT NULL,
+  chain_id              TEXT NOT NULL,
+  contract_address      TEXT,
+  simulated             INTEGER NOT NULL DEFAULT 1,
+  anchored_by           TEXT NOT NULL,
+  created_at            TEXT NOT NULL
+);

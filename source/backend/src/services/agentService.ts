@@ -3,6 +3,7 @@ import { newId } from "../core/ids.js";
 import { nowIso } from "../core/time.js";
 import { notFound, badRequest } from "../core/errors.js";
 import { appendAuditEvent } from "./governanceService.js";
+import { getBlockchainAdapter, toCommitment } from "../integrations/blockchain/index.js";
 
 export function mapAgentRow(row: any) {
   return {
@@ -116,6 +117,41 @@ export async function registerAgent(
     outcome: "allow",
     detail: { name: input.name, model: input.modelName, tools: input.tools },
   });
+
+  try {
+    const adapter = getBlockchainAdapter();
+    const agentCommitment = toCommitment(`agent:${id}`);
+    const ownerCommitment = toCommitment(`workspace:${workspaceId}`);
+    const capCommitment = toCommitment(JSON.stringify([...input.tools].sort()));
+    const receipt = await adapter.registerAgent({
+      agentCommitment,
+      ownerCommitment,
+      capabilityCommitment: capCommitment,
+    });
+    await db.run(
+      `INSERT INTO blockchain_anchors
+       (id, workspace_id, anchor_kind, commitment, subject_commitment, pqc_digest_commitment, sha256_head, sha3_head, record_count, tx_hash, block_number, chain_id, contract_address, simulated, anchored_by, created_at)
+       VALUES (?, ?, 'agent_registered', ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        newId("anc"),
+        workspaceId,
+        agentCommitment,
+        ownerCommitment,
+        capCommitment,
+        agentCommitment,
+        capCommitment,
+        receipt.txHash,
+        receipt.blockNumber,
+        receipt.chainId,
+        adapter.addresses.agentRegistry,
+        receipt.simulated ? 1 : 0,
+        actorName,
+        ts,
+      ],
+    );
+  } catch {
+    // Non-blocking if external RPC node is temporarily unreachable
+  }
 
   return getAgentDetails(workspaceId, id);
 }

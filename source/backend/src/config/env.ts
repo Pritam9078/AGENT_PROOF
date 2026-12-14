@@ -16,6 +16,14 @@ const EnvSchema = z.object({
   LLM_API_KEY: z.string().optional().default(""),
   LLM_BASE_URL: z.string().default("https://api.openai.com/v1"),
   LLM_DEFAULT_MODEL: z.string().default("openai/gpt-oss-20b"),
+  BLOCKCHAIN_ADAPTER: z.enum(["memory", "evm"]).optional(),
+  CHAIN_RPC_URL: z.string().optional().default(""),
+  CHAIN_PRIVATE_KEY: z.string().optional().default(""),
+  CHAIN_ID: z.string().optional().default("31337"),
+  IDENTITY_REGISTRY_ADDRESS: z.string().optional().default(""),
+  ASSET_REGISTRY_ADDRESS: z.string().optional().default(""),
+  AGENT_REGISTRY_ADDRESS: z.string().optional().default(""),
+  PROOF_REGISTRY_ADDRESS: z.string().optional().default(""),
 });
 
 export const env = EnvSchema.parse(process.env);
