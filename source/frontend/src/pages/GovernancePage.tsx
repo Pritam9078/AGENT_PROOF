@@ -242,19 +242,19 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
       />
 
       {/* Chain Integrity + Post-Quantum Cryptography Attestation */}
-      <div className="rounded-3xl border bg-card px-6 py-5 shadow-xs space-y-4">
+      <div className="min-w-0 rounded-3xl border bg-card px-4 py-4 shadow-xs space-y-4 sm:px-6 sm:py-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="min-w-0 flex items-start gap-3 sm:items-center">
             <CheckCircle2
-              className={`size-5 ${data.chainStatus.valid ? "text-[var(--risk-ok)]" : "text-[var(--risk-critical)]"}`}
+              className={`size-5 shrink-0 ${data.chainStatus.valid ? "text-[var(--risk-ok)]" : "text-[var(--risk-critical)]"}`}
             />
-            <div>
+            <div className="min-w-0">
               <div className="text-sm font-medium text-foreground">
                 {data.chainStatus.valid
                   ? `Quantum-Hardened Audit Chain Verified (${data.chainStatus.checkedCount} sequential records)`
                   : data.chainStatus.reason}
               </div>
-              <div className="mono text-xs text-muted-foreground">
+              <div className="mono break-all text-xs text-muted-foreground">
                 SHA-256 Head: {data.chainStatus.headHash.slice(0, 28)}…
                 {data.chainStatus.pqc?.sha3HeadHash
                   ? ` · SHA3-512: ${data.chainStatus.pqc.sha3HeadHash.slice(0, 24)}…`
@@ -262,7 +262,7 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {data.chainStatus.pqc && (
               <span className="rounded-full border bg-secondary/60 px-3 py-1 text-[11px] font-semibold text-foreground">
                 NIST PQC (FIPS 203/204)
@@ -274,8 +274,8 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
 
         {data.chainStatus.pqc && (
           <div className="grid gap-3 border-t pt-4 sm:grid-cols-3 text-xs">
-            <div className="rounded-2xl border bg-secondary/35 p-3">
-              <div className="flex items-center justify-between font-medium text-foreground">
+            <div className="min-w-0 rounded-2xl border bg-secondary/35 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-1 font-medium text-foreground">
                 <span>SHA3-512 Digest (FIPS 202)</span>
                 <StatusBadge status="verified" />
               </div>
@@ -284,22 +284,22 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
               </div>
             </div>
 
-            <div className="rounded-2xl border bg-secondary/35 p-3">
-              <div className="flex items-center justify-between font-medium text-foreground">
+            <div className="min-w-0 rounded-2xl border bg-secondary/35 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-1 font-medium text-foreground">
                 <span>ML-DSA-65 Signature (FIPS 204)</span>
                 <StatusBadge status={data.chainStatus.pqc.dsaVerified ? "verified" : "failed"} />
               </div>
-              <div className="mono mt-1.5 text-[11px] text-muted-foreground">
+              <div className="mono mt-1.5 break-all text-[11px] text-muted-foreground">
                 Key: {data.chainStatus.pqc.dsaFingerprint} · {data.chainStatus.pqc.dsaSignatureBytes}B sig
               </div>
             </div>
 
-            <div className="rounded-2xl border bg-secondary/35 p-3">
-              <div className="flex items-center justify-between font-medium text-foreground">
+            <div className="min-w-0 rounded-2xl border bg-secondary/35 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-1 font-medium text-foreground">
                 <span>ML-KEM-768 + AES-256-GCM (FIPS 203)</span>
                 <StatusBadge status={data.chainStatus.pqc.kemEnvelopeVerified ? "verified" : "failed"} />
               </div>
-              <div className="mono mt-1.5 text-[11px] text-muted-foreground">
+              <div className="mono mt-1.5 break-all text-[11px] text-muted-foreground">
                 Key: {data.chainStatus.pqc.kemFingerprint} · {data.chainStatus.pqc.kemCiphertextBytes}B KEM ct
               </div>
             </div>
@@ -308,14 +308,14 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
       </div>
 
       {/* Policies */}
-      <div className="rounded-3xl border bg-card p-6 shadow-xs">
+      <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6">
         <SectionHeading title="Deterministic Governance Policies" description="Evaluated synchronously before every agent tool call" />
         <DataTable caption="Governance Policies" columns={policyCols} rows={data.policies} rowKey={(p) => p.id} />
       </div>
 
       {/* Alerts & RBAC Matrix */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-3xl border bg-card p-6 shadow-xs">
+        <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6">
           <SectionHeading title="Policy Violation & Escalation Alerts" description="Real-time governance events requiring review" />
           <div className="space-y-3">
             {data.alerts.map((al) => (

@@ -190,7 +190,7 @@ export function EvalsPage({ workspaceId }: { workspaceId: string }) {
       />
 
       {/* Run Benchmark Form */}
-      <form onSubmit={handleRunEval} className="rounded-3xl border bg-card p-6 shadow-xs space-y-4">
+      <form onSubmit={handleRunEval} className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs space-y-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SectionHeading title="New A/B Evaluation Run" description="Compare two agent/model configurations on the exact same scenario" />
           <div className="flex flex-wrap gap-1.5">
@@ -300,7 +300,7 @@ export function EvalsPage({ workspaceId }: { workspaceId: string }) {
       {/* Side-by-Side Winner & Chart */}
       {selected && (
         <div className="grid gap-6 lg:grid-cols-12">
-          <div className="rounded-3xl border bg-card p-6 shadow-xs space-y-4 lg:col-span-7">
+          <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs space-y-4 sm:p-6 lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <SectionHeading
                 title={`Result: ${selected.scenario_name}`}
@@ -340,7 +340,7 @@ export function EvalsPage({ workspaceId }: { workspaceId: string }) {
             </div>
           </div>
 
-          <div className="rounded-3xl border bg-card p-6 shadow-xs lg:col-span-5">
+          <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6 lg:col-span-5">
             <SectionHeading title="Metric Comparison" description="Score, token footprint, and latency" />
             <div className="h-60 w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -360,7 +360,7 @@ export function EvalsPage({ workspaceId }: { workspaceId: string }) {
       )}
 
       {/* Historical Evals Table */}
-      <div className="rounded-3xl border bg-card p-6 shadow-xs">
+      <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6">
         <SectionHeading title="Evaluation History" description="Click any saved eval run to inspect detailed responses">
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
             <Sparkles className="size-3.5" /> {evals.length} saved benchmarks

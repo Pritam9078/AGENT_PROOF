@@ -301,7 +301,7 @@ export function AdminPage({
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           label="Persistence Engine"
           value={data.system.databaseKind === "postgres" ? "Supabase PostgreSQL" : "SQLite WAL"}
@@ -327,7 +327,7 @@ export function AdminPage({
       </div>
 
       {/* Active Sessions */}
-      <div className="rounded-3xl border bg-card p-6 shadow-xs">
+      <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6">
         <SectionHeading
           title="Active Login Sessions"
           description="Monitor live Bearer sessions across workspaces and immediately revoke compromised or idle tokens"
@@ -336,7 +336,7 @@ export function AdminPage({
       </div>
 
       {/* User Status & Password Resets */}
-      <div className="rounded-3xl border bg-card p-6 shadow-xs">
+      <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6">
         <SectionHeading
           title="Operator Accounts & Security Controls"
           description="Suspend accounts, restore access, or force scrypt password resets"
@@ -346,7 +346,7 @@ export function AdminPage({
 
       {/* Workspaces + Webhook Delivery */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-3xl border bg-card p-6 shadow-xs space-y-4">
+        <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs space-y-4 sm:p-6">
           <SectionHeading title="Provisioned Workspaces" description="Isolated Control Tower environments">
             <PillButton size="sm" variant="outline" onClick={() => setWsOpen(true)}>
               <Building2 className="size-3.5" /> Add Workspace
@@ -354,10 +354,10 @@ export function AdminPage({
           </SectionHeading>
           <div className="space-y-2.5">
             {data.workspaces.map((w) => (
-              <div key={w.id} className="flex items-center justify-between rounded-2xl border bg-secondary/35 px-4 py-3 text-xs">
-                <div>
+              <div key={w.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-secondary/35 px-4 py-3 text-xs">
+                <div className="min-w-0">
                   <div className="font-medium text-foreground">{w.name}</div>
-                  <div className="mono text-[11px] text-muted-foreground">{w.id} · slug: {w.slug}</div>
+                  <div className="mono break-all text-[11px] text-muted-foreground">{w.id} · slug: {w.slug}</div>
                 </div>
                 <StatusBadge status={w.environment === "production" ? "active" : "pending"} />
               </div>
@@ -365,7 +365,7 @@ export function AdminPage({
           </div>
         </div>
 
-        <form onSubmit={handleSaveWebhook} className="rounded-3xl border bg-card p-6 shadow-xs space-y-4">
+        <form onSubmit={handleSaveWebhook} className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs space-y-4 sm:p-6">
           <SectionHeading
             title="Real-Time Webhook Alerts"
             description="Dispatch signed JSON events to Slack, Discord, or SIEM endpoints"

@@ -153,7 +153,7 @@ export function ObservabilityPage({ workspaceId }: { workspaceId: string }) {
 
       {/* Trace Explorer & Span Waterfall */}
       <div className="grid gap-6 xl:grid-cols-3">
-        <div className="rounded-3xl border bg-card p-6 shadow-xs">
+        <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6">
           <SectionHeading title="Distributed Traces" description="Click any trace to inspect child agent spans" />
           <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
             {data.traces.map((tr) => (
@@ -165,8 +165,8 @@ export function ObservabilityPage({ workspaceId }: { workspaceId: string }) {
                   selectedTrace?.trace_id === tr.trace_id ? "border-primary bg-secondary/70" : "hover:bg-secondary/35"
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="mono text-xs font-semibold">{tr.trace_id}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="mono break-all text-xs font-semibold">{tr.trace_id}</span>
                   <StatusBadge status={tr.status} />
                 </div>
                 <div className="mt-1 text-xs font-medium text-foreground truncate">{tr.workflow_name}</div>
@@ -179,7 +179,7 @@ export function ObservabilityPage({ workspaceId }: { workspaceId: string }) {
           </div>
         </div>
 
-        <div className="rounded-3xl border bg-card p-6 shadow-xs xl:col-span-2">
+        <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6 xl:col-span-2">
           <SectionHeading
             title={selectedTrace ? `Span Timeline — ${selectedTrace.trace_id}` : "Span Timeline"}
             description={selectedTrace ? `${selectedTrace.workflow_name} (${selectedTrace.runtime_mode} runtime)` : ""}
@@ -227,7 +227,7 @@ export function ObservabilityPage({ workspaceId }: { workspaceId: string }) {
       </div>
 
       {/* Execution Logs */}
-      <div className="rounded-3xl border bg-card p-6 shadow-xs">
+      <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6">
         <SectionHeading title="Real-Time Execution Logs" description="Filterable stream across all orchestrated runs and safety checks" />
         <FilterBar search={search} onSearch={(v) => { setSearch(v); }} placeholder="Filter logs by message, agent, or trace…">
           {(["all", "info", "warn", "error"] as const).map((lv) => (

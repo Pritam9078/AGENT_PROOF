@@ -295,7 +295,7 @@ export function SettingsPage({
       </form>
 
       {/* Users & Roles */}
-      <div className="rounded-3xl border bg-card p-6 shadow-xs">
+      <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6">
         <SectionHeading title="Users & Role Management" description="Manage operator access across workspace control planes">
           <PillButton size="sm" onClick={() => setInviteOpen(true)}>
             <Plus className="size-3.5" /> Add Member
@@ -320,7 +320,7 @@ export function SettingsPage({
             setUpdatingPass(false);
           }
         }}
-        className="rounded-3xl border bg-card p-6 shadow-xs space-y-4"
+        className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs space-y-4 sm:p-6"
       >
         <SectionHeading
           title="Account Security — Update Password"

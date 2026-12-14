@@ -100,20 +100,20 @@ export function ApprovalsPage({
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {items.map((ap) => (
-            <div key={ap.id} className="flex flex-col justify-between rounded-3xl border bg-card p-6 shadow-xs">
-              <div>
+            <div key={ap.id} className="min-w-0 flex flex-col justify-between rounded-3xl border bg-card p-4 shadow-xs sm:p-6">
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <SeverityBadge severity={ap.risk_level} label={`${ap.risk_level} risk`} />
                     <StatusBadge status={ap.status} />
                   </div>
-                  <span className="mono text-xs text-muted-foreground">{ap.id}</span>
+                  <span className="mono break-all text-xs text-muted-foreground">{ap.id}</span>
                 </div>
 
                 <h3 className="mt-3 font-display text-lg font-medium text-foreground">{ap.action_summary}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">{ap.reason}</p>
 
-                <div className="mt-4 grid grid-cols-2 gap-2 rounded-2xl border bg-secondary/40 p-3 text-xs">
+                <div className="mt-4 grid grid-cols-1 gap-2 rounded-2xl border bg-secondary/40 p-3 text-xs sm:grid-cols-2">
                   <div>
                     <span className="text-muted-foreground">Agent:</span>{" "}
                     <strong className="text-foreground">{ap.agent_name}</strong>

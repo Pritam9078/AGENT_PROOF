@@ -123,7 +123,7 @@ export function OverviewPage({
       />
 
       {/* 8 KPI Cards */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Registered Agents" value={kpis.totalAgents} sub={`${kpis.activeAgents} active right now`} />
         <StatCard
           label="Active & Running"
@@ -156,7 +156,7 @@ export function OverviewPage({
 
       {/* Charts */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-3xl border bg-card p-6 shadow-xs">
+        <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6">
           <SectionHeading
             title="Token Consumption per Execution"
             description="Recent multi-agent workflow token footprint"
@@ -180,7 +180,7 @@ export function OverviewPage({
           </div>
         </div>
 
-        <div className="rounded-3xl border bg-card p-6 shadow-xs">
+        <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6">
           <SectionHeading
             title="Execution Latency Trend (ms)"
             description="End-to-end orchestration latency across traces"
@@ -201,7 +201,7 @@ export function OverviewPage({
 
       {/* Agent Health & Recent Activity */}
       <div className="grid gap-6 xl:grid-cols-3">
-        <div className="rounded-3xl border bg-card p-6 shadow-xs xl:col-span-2">
+        <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6 xl:col-span-2">
           <SectionHeading title="Agent Health Overview" description="Live status, model bindings, and SLA metrics">
             <PillButton variant="ghost" size="sm" onClick={() => onNavigate("agents")}>
               View all <ArrowRight className="size-3.5" />
@@ -216,7 +216,7 @@ export function OverviewPage({
           />
         </div>
 
-        <div className="rounded-3xl border bg-card p-6 shadow-xs">
+        <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6">
           <SectionHeading title="Recent Control Tower Activity" description="Live telemetry & governance feed">
             <PillButton variant="ghost" size="sm" onClick={() => onNavigate("observability")}>
               Logs <ArrowRight className="size-3.5" />

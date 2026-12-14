@@ -60,6 +60,10 @@
 }
 
 @layer base {
+  html {
+    scroll-padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
   * {
     border-color: var(--color-border);
   }
@@ -69,15 +73,26 @@
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    overflow-wrap: break-word;
   }
 
   h1, h2, h3 {
     font-family: var(--font-display);
+    text-wrap: balance;
   }
 }
 
-.mono {
+.mono,
+pre,
+code {
   font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  :where(button, select, input:not([type="checkbox"], [type="radio"]), [role="button"], nav a) {
+    min-block-size: 40px;
+  }
 }
 
 .aurora-backdrop {
@@ -101,7 +116,9 @@
 dialog:modal {
   overscroll-behavior: contain;
   margin: auto;
-  max-width: min(92vw, 42rem);
+  max-width: min(94vw, 42rem);
+  max-height: 92dvh;
+  overflow-y: auto;
   width: 100%;
   border-radius: 1.5rem;
   border: 1px solid var(--border);

@@ -104,7 +104,7 @@ export function AnalyticsPage({ workspaceId }: { workspaceId: string }) {
         description="Compare agent reliability, workflow success rates, token consumption trends, and model cost attribution."
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           label="Workflow Success Rate"
           value={`${data.summary.successRate}%`}
@@ -117,7 +117,7 @@ export function AnalyticsPage({ workspaceId }: { workspaceId: string }) {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-3xl border bg-card p-6 shadow-xs">
+        <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6">
           <SectionHeading title="Agent Utilization & Execution Volume" description="Total completed runs per agent" />
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -132,7 +132,7 @@ export function AnalyticsPage({ workspaceId }: { workspaceId: string }) {
           </div>
         </div>
 
-        <div className="rounded-3xl border bg-card p-6 shadow-xs">
+        <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6">
           <SectionHeading title="Token Distribution by Model" description="Share of workload across configured models" />
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -159,12 +159,12 @@ export function AnalyticsPage({ workspaceId }: { workspaceId: string }) {
         </div>
       </div>
 
-      <div className="rounded-3xl border bg-card p-6 shadow-xs">
+      <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6">
         <SectionHeading title="Agent Performance Comparison" description="Latency, reliability, and cost breakdown by agent" />
         <DataTable caption="Agent Performance Comparison" columns={perfCols} rows={data.agentPerformance} rowKey={(a) => a.id} />
       </div>
 
-      <div className="rounded-3xl border bg-card p-6 shadow-xs">
+      <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6">
         <SectionHeading title="Failure & Policy Block Analysis" description="Root causes for failed or governance-blocked execution steps" />
         <DataTable
           caption="Failure Breakdown"

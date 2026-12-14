@@ -263,7 +263,7 @@ export function WorkflowsPage({
 
       {/* Run History + Live Execution & A2A Inspector */}
       <div className="grid gap-6 xl:grid-cols-3">
-        <div className="rounded-3xl border bg-card p-6 shadow-xs">
+        <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6">
           <SectionHeading title="Execution History" description="Select a run to inspect DAG steps & A2A flow" />
           <div className="space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
             {runs.map((r) => (
@@ -276,13 +276,13 @@ export function WorkflowsPage({
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-sm text-foreground truncate">{r.workflow_name}</span>
+                  <span className="min-w-0 font-medium text-sm text-foreground truncate">{r.workflow_name}</span>
                   <StatusBadge status={r.status} />
                 </div>
                 <p className="mt-1 truncate text-xs text-muted-foreground">{r.input_summary}</p>
-                <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
-                  <span className="mono">{r.id}</span>
-                  <span>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-[11px] text-muted-foreground">
+                  <span className="mono break-all">{r.id}</span>
+                  <span className="shrink-0">
                     {r.total_tokens} tok · {r.duration_ms} ms
                   </span>
                 </div>
@@ -291,19 +291,19 @@ export function WorkflowsPage({
           </div>
         </div>
 
-        <div className="rounded-3xl border bg-card p-6 shadow-xs xl:col-span-2">
+        <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6 xl:col-span-2">
           {!selectedRun ? (
             <div className="py-12 text-center text-sm text-muted-foreground">Select a workflow run to inspect.</div>
           ) : (
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-6">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <GitBranch className="size-4 text-muted-foreground" />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <GitBranch className="size-4 shrink-0 text-muted-foreground" />
                     <h2 className="font-display text-lg font-medium">{selectedRun.workflow_name}</h2>
                     <StatusBadge status={selectedRun.status} />
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-1 break-words text-xs text-muted-foreground">
                     Run <span className="mono">{selectedRun.id}</span> · Trace{" "}
                     <span className="mono">{selectedRun.trace_id}</span> · Started {fmtTime(selectedRun.started_at)}
                   </p>

@@ -66,7 +66,7 @@ export function LoginPage({
 
       <div className="relative z-10 grid w-full max-w-4xl gap-6 lg:grid-cols-12">
         {/* Left Auth Card */}
-        <div className="rounded-3xl border bg-card/90 p-7 shadow-sm backdrop-blur lg:col-span-7">
+        <div className="min-w-0 rounded-3xl border bg-card/90 p-5 shadow-sm backdrop-blur sm:p-7 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <BrandLogo onClick={onBackHome} />
             <div className="flex items-center gap-2">

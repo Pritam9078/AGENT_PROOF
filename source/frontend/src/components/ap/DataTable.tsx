@@ -43,12 +43,12 @@ export function DataTable<T>({
   }
 
   return (
-    <div>
+    <div className="min-w-0 w-full">
       <div
         tabIndex={0}
         role="region"
         aria-label={caption}
-        className="overflow-x-auto rounded-2xl border bg-card shadow-xs"
+        className="w-full max-w-full overflow-x-auto rounded-2xl border bg-card shadow-xs"
       >
         <table className="w-full border-collapse text-left text-sm">
           <caption className="sr-only">{caption}</caption>

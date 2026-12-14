@@ -43,13 +43,13 @@ export function AgentProofMark({ className = "size-7" }: { className?: string })
 
 export function BrandLogo({ onClick }: { onClick?: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="group flex items-center gap-2.5 text-left">
-      <AgentProofMark className="size-7 transition-transform group-hover:scale-105" />
-      <div>
-        <span className="block font-display text-lg font-medium leading-none tracking-tight text-foreground">
+    <button type="button" onClick={onClick} className="group flex shrink-0 items-center gap-2.5 text-left cursor-pointer">
+      <AgentProofMark className="size-7 shrink-0 transition-transform group-hover:scale-105" />
+      <div className="min-w-0">
+        <span className="block whitespace-nowrap font-display text-base font-medium leading-none tracking-tight text-foreground sm:text-lg">
           AgentProof
         </span>
-        <span className="mt-0.5 block text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+        <span className="mt-0.5 block whitespace-nowrap text-[9.5px] font-medium uppercase tracking-wider text-muted-foreground sm:text-[10px]">
           Control Tower
         </span>
       </div>
@@ -159,7 +159,7 @@ export function PillButton({
     <button
       type="button"
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-full font-medium transition-all disabled:pointer-events-none disabled:opacity-45 cursor-pointer",
+        "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-medium transition-all disabled:pointer-events-none disabled:opacity-45 cursor-pointer",
         vClass,
         sClass,
         className,
@@ -181,8 +181,8 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-      <div>
+    <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+      <div className="min-w-0">
         <h1 className="font-display text-2xl font-medium tracking-tight text-foreground sm:text-3xl">{title}</h1>
         {description && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>}
       </div>
@@ -202,7 +202,7 @@ export function SectionHeading({
 }) {
   return (
     <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-      <div>
+      <div className="min-w-0">
         <h2 className="font-display text-lg font-medium tracking-tight text-foreground">{title}</h2>
         {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
       </div>
@@ -223,7 +223,7 @@ export function StatCard({
   tone?: "bad" | "warn" | "ok";
 }) {
   return (
-    <div className="rounded-2xl border bg-card p-4 shadow-xs transition-shadow hover:shadow-sm">
+    <div className="min-w-0 rounded-2xl border bg-card p-3.5 shadow-xs transition-shadow hover:shadow-sm sm:p-4">
       <div className="text-xs font-medium text-muted-foreground">{label}</div>
       <div
         className={cn(
@@ -259,7 +259,7 @@ export function FilterBar({
           value={search}
           onChange={(e) => onSearch(e.target.value)}
           placeholder={placeholder ?? "Search…"}
-          className="h-9 w-full max-w-xs rounded-full border bg-card px-4 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring"
+          className="h-9 w-full min-w-0 rounded-full border bg-card px-4 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring sm:max-w-xs"
         />
       )}
       {children}

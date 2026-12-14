@@ -14,12 +14,14 @@ import {
   KeyRound,
   Layers,
   Lock,
+  Menu,
   Radio,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
   UserCheck,
   Users,
+  X,
 } from "lucide-react";
 import { BrandLogo, PillButton, SeverityBadge, StatusBadge } from "@/components/ap/Kit";
 import { AgentCoreScene } from "@/components/ap/AgentCoreScene";
@@ -231,6 +233,7 @@ export function HomePage({
     findings: Array<{ category: string; rule: string; severity: string; matchedSnippet: string }>;
   } | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const runPreviewScan = async (textToScan: string) => {
     setScanning(true);
@@ -255,9 +258,9 @@ export function HomePage({
 
       {/* Header — seamlessly blended over the hero aurora glow */}
       <header className="relative z-20">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3.5 sm:gap-4 sm:px-6 sm:py-4">
           <BrandLogo />
-          <nav className="hidden items-center gap-6 text-sm text-muted-foreground lg:flex">
+          <nav className="hidden items-center gap-6 text-sm text-muted-foreground lg:flex" aria-label="Primary">
             <a href="#guardrail-demo" className="hover:text-foreground transition-colors">
               Live Guardrail
             </a>
@@ -271,9 +274,9 @@ export function HomePage({
               PQC &amp; RBAC
             </a>
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             {(canGoBack || canGoForward) && (
-              <div className="flex items-center gap-1" role="group" aria-label="Page History Navigation">
+              <div className="hidden items-center gap-1 sm:flex" role="group" aria-label="Page History Navigation">
                 <PillButton
                   variant="outline"
                   size="sm"
@@ -300,85 +303,166 @@ export function HomePage({
             )}
             {isAuthenticated ? (
               <PillButton size="sm" onClick={onEnterControlTower}>
-                Open Control Tower <ArrowRight className="size-3.5" />
+                <span className="sm:hidden">Control Tower</span>
+                <span className="hidden sm:inline">Open Control Tower</span>
+                <ArrowRight className="size-3.5" />
               </PillButton>
             ) : (
               <>
                 <PillButton variant="outline" size="sm" onClick={onEnterLogin}>
                   <KeyRound className="size-3.5" /> Sign In
                 </PillButton>
-                <PillButton size="sm" onClick={onEnterLogin}>
+                <PillButton size="sm" className="hidden sm:inline-flex" onClick={onEnterLogin}>
                   Launch Control Tower <ArrowRight className="size-3.5" />
                 </PillButton>
               </>
             )}
+            <PillButton
+              variant="outline"
+              size="sm"
+              className="size-9 px-0 lg:hidden"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-expanded={mobileMenuOpen}
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+            >
+              {mobileMenuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
+            </PillButton>
           </div>
         </div>
+
+        {/* Dedicated mobile navigation panel */}
+        {mobileMenuOpen && (
+          <nav
+            aria-label="Mobile Primary"
+            className="mx-4 mb-2 rounded-3xl border bg-card/95 p-4 shadow-lg backdrop-blur lg:hidden"
+          >
+            <div className="grid gap-1 text-sm font-medium text-foreground">
+              {[
+                ["#guardrail-demo", "Live Pre-Execution Guardrail"],
+                ["#pipeline", "5-Stage Execution Pipeline"],
+                ["#capabilities", "Platform Modules"],
+                ["#security", "PQC & RBAC Architecture"],
+              ].map(([href, label]) => (
+                <a
+                  key={href}
+                  href={href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-2xl px-3 py-2.5 transition-colors hover:bg-secondary"
+                >
+                  {label}
+                </a>
+              ))}
+            </div>
+            <div className="mt-3 flex flex-col gap-2 border-t pt-3">
+              {(canGoBack || canGoForward) && (
+                <div className="flex items-center gap-2 sm:hidden">
+                  <PillButton
+                    variant="outline"
+                    size="sm"
+                    className="flex-1 justify-center"
+                    disabled={!canGoBack}
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onBack?.();
+                    }}
+                  >
+                    <ArrowLeft className="size-3.5" /> Back
+                  </PillButton>
+                  <PillButton
+                    variant="outline"
+                    size="sm"
+                    className="flex-1 justify-center"
+                    disabled={!canGoForward}
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onForward?.();
+                    }}
+                  >
+                    Forward <ArrowRight className="size-3.5" />
+                  </PillButton>
+                </div>
+              )}
+              <PillButton
+                className="w-full justify-center"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (isAuthenticated) onEnterControlTower();
+                  else onEnterLogin();
+                }}
+              >
+                {isAuthenticated ? "Open Control Tower" : "Launch Control Tower"} <ArrowRight className="size-4" />
+              </PillButton>
+            </div>
+          </nav>
+        )}
       </header>
 
-      <main className="relative z-10 mx-auto max-w-6xl px-4 pb-16 pt-10 sm:px-6">
+      <main className="relative z-10 mx-auto max-w-6xl px-4 pb-12 pt-4 sm:px-6 sm:pb-16 sm:pt-10">
         {/* Hero Section — Left Narrative + Free-Floating 3D AgentProof Core */}
         <section className="grid items-center gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-6">
-            <div className="inline-flex items-center gap-2 rounded-full border bg-card/80 px-3.5 py-1 text-xs font-medium text-muted-foreground backdrop-blur">
-              <span className="size-2 rounded-full bg-[#8DA6F4]" />
-              Agent Control Tower · Unified Orchestration, Observability &amp; Governance
+          <div className="min-w-0 lg:col-span-6">
+            <div className="inline-flex max-w-full items-center gap-2 rounded-full border bg-card/80 px-3 py-1 text-[11px] font-medium text-muted-foreground backdrop-blur sm:px-3.5 sm:text-xs">
+              <span className="size-2 shrink-0 rounded-full bg-[#8DA6F4]" />
+              <span>Agent Control Tower · Orchestration, Observability &amp; Governance</span>
             </div>
 
-            <h1 className="mt-5 font-display text-4xl font-light tracking-tight text-foreground sm:text-5xl lg:text-[3.4rem] lg:leading-[1.08]">
+            <h1 className="mt-4 font-display text-[2.1rem] font-light leading-[1.1] tracking-tight text-foreground sm:mt-5 sm:text-5xl lg:text-[3.4rem] lg:leading-[1.08]">
               Verify before agents act.{" "}
               <span className="block font-medium text-foreground">Never blindly execute.</span>
             </h1>
 
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground">
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted-foreground sm:mt-5 sm:text-base">
               AgentProof gives AI engineering and security teams a single enterprise control tower to register autonomous
               agents, orchestrate streaming multi-agent pipelines, enforce deterministic policies &amp; human approvals,
               and prove compliance on a quantum-hardened audit ledger.
             </p>
 
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <PillButton onClick={isAuthenticated ? onEnterControlTower : onEnterLogin}>
+            <div className="mt-6 flex flex-col gap-2.5 sm:mt-7 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+              <PillButton
+                className="w-full justify-center sm:w-auto"
+                onClick={isAuthenticated ? onEnterControlTower : onEnterLogin}
+              >
                 {isAuthenticated ? "Enter Control Tower" : "Sign In to Control Tower"}
                 <ArrowRight className="size-4" />
               </PillButton>
               <a
                 href="#guardrail-demo"
-                className="inline-flex items-center gap-2 rounded-full border bg-card px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full border bg-card px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary sm:w-auto"
               >
                 <ShieldAlert className="size-4 text-primary" />
                 Try Live Guardrail
               </a>
             </div>
 
-            <div className="mt-8 grid grid-cols-2 gap-4 border-t pt-6 text-xs sm:grid-cols-4">
+            <div className="mt-7 grid grid-cols-2 gap-3.5 border-t pt-5 text-xs sm:mt-8 sm:grid-cols-4 sm:gap-4 sm:pt-6">
               <div>
-                <div className="font-display text-lg font-medium text-foreground">Groq + Sim</div>
+                <div className="font-display text-base font-medium text-foreground sm:text-lg">Groq + Sim</div>
                 <div className="text-muted-foreground">Live LLM &amp; offline mode</div>
               </div>
               <div>
-                <div className="font-display text-lg font-medium text-foreground">9 Modules</div>
+                <div className="font-display text-base font-medium text-foreground sm:text-lg">9 Modules</div>
                 <div className="text-muted-foreground">Control plane &amp; Evals</div>
               </div>
               <div>
-                <div className="font-display text-lg font-medium text-foreground">4 RBAC Roles</div>
+                <div className="font-display text-base font-medium text-foreground sm:text-lg">4 RBAC Roles</div>
                 <div className="text-muted-foreground">Tenant-isolated access</div>
               </div>
               <div>
-                <div className="font-display text-lg font-medium text-foreground">NIST PQC</div>
+                <div className="font-display text-base font-medium text-foreground sm:text-lg">NIST PQC</div>
                 <div className="text-muted-foreground">SHA3-512 + ML-DSA/KEM</div>
               </div>
             </div>
           </div>
 
-          <div className="lg:col-span-6">
-            <AgentCoreScene className="mx-auto h-[340px] w-full max-w-[520px] sm:h-[420px] lg:h-[470px]" />
+          <div className="min-w-0 lg:col-span-6">
+            <AgentCoreScene className="mx-auto h-[260px] w-full max-w-[520px] sm:h-[380px] lg:h-[470px]" />
           </div>
         </section>
 
         {/* Dedicated Live Pre-Execution Guardrail Scanner Section */}
-        <section id="guardrail-demo" className="mt-16 rounded-3xl border bg-card/90 p-6 shadow-xs backdrop-blur sm:p-8">
-          <div className="grid items-center gap-8 lg:grid-cols-12">
-            <div className="space-y-4 lg:col-span-5">
+        <section id="guardrail-demo" className="mt-12 rounded-3xl border bg-card/90 p-4 shadow-xs backdrop-blur sm:mt-16 sm:p-8">
+          <div className="grid items-center gap-6 sm:gap-8 lg:grid-cols-12">
+            <div className="min-w-0 space-y-4 lg:col-span-5">
               <div className="inline-flex items-center gap-2 rounded-full border bg-secondary/50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <Bot className="size-3.5 text-primary" />
                 Live Pre-Execution Guardrail
@@ -404,7 +488,7 @@ export function HomePage({
               </div>
             </div>
 
-            <div className="rounded-2xl border bg-background/80 p-5 lg:col-span-7">
+            <div className="min-w-0 rounded-2xl border bg-background/80 p-4 sm:p-5 lg:col-span-7">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Interactive Guardrail Playground
@@ -454,9 +538,9 @@ export function HomePage({
                   {scanResult.findings.length > 0 && (
                     <div className="space-y-1 pt-1">
                       {scanResult.findings.map((f, idx) => (
-                        <div key={idx} className="flex items-center justify-between rounded-xl border bg-card px-2.5 py-1.5">
+                        <div key={idx} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-2.5 py-1.5">
                           <span className="font-medium text-foreground">{f.rule}</span>
-                          <span className="mono text-[11px] text-muted-foreground">{f.matchedSnippet}</span>
+                          <span className="mono break-all text-[11px] text-muted-foreground">{f.matchedSnippet}</span>
                         </div>
                       ))}
                     </div>

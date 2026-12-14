@@ -28,7 +28,7 @@ export function Footer({
 
   if (variant === "compact") {
     return (
-      <footer className="relative z-10 mt-10 border-t bg-card/55 backdrop-blur">
+      <footer className="relative z-10 mt-10 border-t bg-card/55 pb-20 backdrop-blur lg:pb-0">
         <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-4 px-4 py-5 text-xs text-muted-foreground sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center gap-3">
             <span className="font-display font-semibold text-foreground">AgentProof</span>
