@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { BrandLogo, cn, PillButton } from "@/components/ap/Kit";
+import { Footer } from "@/components/ap/Footer";
 import type { AuthenticatedUser } from "@/services/api";
 import type { Workspace } from "@/types";
 
@@ -291,6 +292,12 @@ export function ControlTowerLayout({
         <main className="relative z-10 mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {children}
         </main>
+        <Footer
+          variant="compact"
+          isAuthenticated
+          isAdmin={user.role === "admin"}
+          onNavigateModule={onNavigate}
+        />
       </div>
     </div>
   );

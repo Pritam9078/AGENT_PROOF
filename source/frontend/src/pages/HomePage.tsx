@@ -22,6 +22,8 @@ import {
   Users,
 } from "lucide-react";
 import { BrandLogo, PillButton, SeverityBadge, StatusBadge } from "@/components/ap/Kit";
+import { Footer } from "@/components/ap/Footer";
+import type { NavKey } from "@/layouts/ControlTowerLayout";
 import { publicGuardrailScan } from "@/services/api";
 
 const SCAN_PRESETS = [
@@ -201,20 +203,24 @@ const TECH_STACK = [
 
 export function HomePage({
   isAuthenticated,
+  isAdmin = false,
   canGoBack = false,
   canGoForward = false,
   onBack,
   onForward,
   onEnterLogin,
   onEnterControlTower,
+  onNavigateModule,
 }: {
   isAuthenticated: boolean;
+  isAdmin?: boolean;
   canGoBack?: boolean;
   canGoForward?: boolean;
   onBack?: () => void;
   onForward?: () => void;
   onEnterLogin: () => void;
   onEnterControlTower: () => void;
+  onNavigateModule?: (key: NavKey) => void;
 }) {
   const [prompt, setPrompt] = useState(SCAN_PRESETS[0].prompt);
   const [scanResult, setScanResult] = useState<{
@@ -595,29 +601,14 @@ export function HomePage({
         </section>
       </main>
 
-      {/* Clean Editorial Footer */}
-      <footer className="relative z-10 border-t bg-card/50">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-xs text-muted-foreground sm:px-6">
-          <div className="flex items-center gap-3">
-            <span className="font-display font-semibold text-foreground">AgentProof</span>
-            <span>Agent Control Tower — Multi-Agent Orchestration, Observability &amp; Governance</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-5">
-            <a href="#guardrail-demo" className="hover:text-foreground transition-colors">
-              Guardrail Demo
-            </a>
-            <a href="#pipeline" className="hover:text-foreground transition-colors">
-              5-Stage Pipeline
-            </a>
-            <a href="#capabilities" className="hover:text-foreground transition-colors">
-              9 Modules
-            </a>
-            <a href="#security" className="hover:text-foreground transition-colors">
-              NIST PQC Ledger
-            </a>
-          </div>
-        </div>
-      </footer>
+      <Footer
+        variant="full"
+        isAuthenticated={isAuthenticated}
+        isAdmin={isAdmin}
+        onNavigateModule={onNavigateModule}
+        onEnterHome={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        onEnterLogin={onEnterLogin}
+      />
     </div>
   );
 }

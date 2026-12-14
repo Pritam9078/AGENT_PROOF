@@ -263,12 +263,14 @@ export function App() {
         <Toaster position="bottom-right" richColors />
         <HomePage
           isAuthenticated={Boolean(authUser)}
+          isAdmin={authUser?.role === "admin"}
           canGoBack={canGoBack}
           canGoForward={canGoForward}
           onBack={handleBack}
           onForward={handleForward}
           onEnterLogin={() => navigateTo("login")}
           onEnterControlTower={() => navigateTo(authUser ? "tower" : "login", "overview")}
+          onNavigateModule={(k) => navigateTo(authUser ? "tower" : "login", k)}
         />
       </>
     );
