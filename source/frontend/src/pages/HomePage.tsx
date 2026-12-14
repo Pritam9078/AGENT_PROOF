@@ -401,12 +401,7 @@ export function HomePage({
         {/* Hero Section — Left Narrative + Free-Floating 3D AgentProof Core */}
         <section className="grid items-center gap-6 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-6">
-            <div className="inline-flex max-w-full items-center gap-2 rounded-full border bg-card/80 px-3 py-1 text-[11px] font-medium text-muted-foreground backdrop-blur sm:px-3.5 sm:text-xs">
-              <span className="size-2 shrink-0 rounded-full bg-[#8DA6F4]" />
-              <span>Agent Control Tower · Orchestration, Observability &amp; Governance</span>
-            </div>
-
-            <h1 className="mt-4 font-display text-[2.1rem] font-light leading-[1.1] tracking-tight text-foreground sm:mt-5 sm:text-5xl lg:text-[3.4rem] lg:leading-[1.08]">
+            <h1 className="font-display text-[2.1rem] font-light leading-[1.1] tracking-tight text-foreground sm:text-5xl lg:text-[3.4rem] lg:leading-[1.08]">
               Verify before agents act.{" "}
               <span className="block font-medium text-foreground">Never blindly execute.</span>
             </h1>
