@@ -129,7 +129,7 @@ export function App() {
   if (viewMode === "home") {
     return (
       <>
-        <Toaster position="top-right" richColors />
+        <Toaster position="bottom-right" richColors />
         <HomePage
           isAuthenticated={Boolean(authUser)}
           onEnterLogin={() => setViewMode("login")}
@@ -142,7 +142,7 @@ export function App() {
   if (!authUser) {
     return (
       <>
-        <Toaster position="top-right" richColors />
+        <Toaster position="bottom-right" richColors />
         <LoginPage onAuthenticated={handleAuthenticated} onBackHome={() => setViewMode("home")} />
       </>
     );
@@ -150,7 +150,7 @@ export function App() {
 
   return (
     <>
-      <Toaster position="top-right" richColors />
+      <Toaster position="bottom-right" richColors />
       <ControlTowerLayout
         active={nav}
         onNavigate={(k) => {

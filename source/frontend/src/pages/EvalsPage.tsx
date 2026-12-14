@@ -173,7 +173,11 @@ export function EvalsPage({ workspaceId }: { workspaceId: string }) {
     {
       key: "winner",
       header: "Winner",
-      cell: (r) => <StatusBadge status={r.winner === "tie" ? "pending" : "approved"} />,
+      cell: (r) => (
+        <span className="inline-flex items-center rounded-full border bg-secondary px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-foreground">
+          {r.winner}
+        </span>
+      ),
     },
     { key: "at", header: "Run At", cell: (r) => <span className="text-xs text-muted-foreground">{fmtTime(r.created_at)}</span> },
   ];
