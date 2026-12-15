@@ -1,0 +1,8 @@
+# AgentProof
+
+> Enterprise AI Agent Control Tower for multi-agent orchestration, deterministic policy gates, human-in-the-loop approvals, and post-quantum audit verification.
+
+## Core Pages & Resources
+- [AgentProof Landing & Live Guardrail Demo](https://agent-proof-seven.vercel.app/): Overview of capabilities, RBAC roles, NIST PQC verification, and interactive guardrail scanner.
+- [Control Tower Sign In](https://agent-proof-seven.vercel.app/login): Authenticate to manage agents, workflows, governance policies, approvals, and analytics.
+- [ARD Resource Catalog](https://agent-proof-seven.vercel.app/.well-known/ard.json): Machine-readable Agentic Resource Discovery manifest.

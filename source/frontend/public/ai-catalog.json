@@ -1,0 +1,31 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "AgentProof Control Tower",
+    "documentationUrl": "https://agent-proof-seven.vercel.app/llms.txt"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:agent-proof-seven.vercel.app:api:control-tower",
+      "displayName": "AgentProof Control Tower & Guardrail API",
+      "type": "application/openapi+json",
+      "data": {
+        "openapi": "3.1.0",
+        "info": {
+          "title": "AgentProof Control Tower API",
+          "version": "1.0.0",
+          "description": "Enterprise AI agent orchestration, deterministic policy gates, human-in-the-loop approvals, and post-quantum audit verification."
+        },
+        "servers": [
+          {
+            "url": "https://agentproof-backend-lbuh.onrender.com"
+          }
+        ]
+      },
+      "representativeQueries": [
+        "scan a prompt for prompt injection or secret leaks using AgentProof guardrail",
+        "verify AgentProof SHA-256 and post-quantum audit ledger integrity"
+      ]
+    }
+  ]
+}

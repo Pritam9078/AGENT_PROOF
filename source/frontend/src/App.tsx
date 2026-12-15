@@ -1,9 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { Toaster, toast } from "sonner";
-import { ControlTowerLayout, type NavKey } from "@/layouts/ControlTowerLayout";
+import type { NavKey } from "@/layouts/ControlTowerLayout";
 import { LoadingState } from "@/components/ap/Kit";
 import { HomePage } from "@/pages/HomePage";
-import { LoginPage } from "@/pages/LoginPage";
 import {
   apiHealth,
   apiRequest,
@@ -36,6 +35,10 @@ function lazyWithRetry<T extends ComponentType<any>>(importer: () => Promise<{ d
   });
 }
 
+const ControlTowerLayout = lazyWithRetry(() =>
+  import("@/layouts/ControlTowerLayout").then((m) => ({ default: m.ControlTowerLayout })),
+);
+const LoginPage = lazyWithRetry(() => import("@/pages/LoginPage").then((m) => ({ default: m.LoginPage })));
 const OverviewPage = lazyWithRetry(() => import("@/pages/OverviewPage").then((m) => ({ default: m.OverviewPage })));
 const AgentsPage = lazyWithRetry(() => import("@/pages/AgentsPage").then((m) => ({ default: m.AgentsPage })));
 const WorkflowsPage = lazyWithRetry(() => import("@/pages/WorkflowsPage").then((m) => ({ default: m.WorkflowsPage })));
@@ -310,13 +313,15 @@ export function App() {
     return (
       <>
         <Toaster position="bottom-right" richColors />
-        <LoginPage
-          initialMode={viewMode === "register" ? "register" : "login"}
-          onAuthenticated={handleAuthenticated}
-          onBackHome={() => navigateTo("home")}
-          canGoForward={canGoForward}
-          onForward={handleForward}
-        />
+        <Suspense fallback={<LoadingState label="Loading authentication…" />}>
+          <LoginPage
+            initialMode={viewMode === "register" ? "register" : "login"}
+            onAuthenticated={handleAuthenticated}
+            onBackHome={() => navigateTo("home")}
+            canGoForward={canGoForward}
+            onForward={handleForward}
+          />
+        </Suspense>
       </>
     );
   }
@@ -324,73 +329,75 @@ export function App() {
   return (
     <>
       <Toaster position="bottom-right" richColors />
-      <ControlTowerLayout
-        active={nav}
-        onNavigate={(k) => {
-          navigateTo("tower", k);
-          refreshBadges();
-        }}
-        canGoBack={canGoBack}
-        canGoForward={canGoForward}
-        onBack={handleBack}
-        onForward={handleForward}
-        workspaces={workspaces}
-        workspaceId={workspaceId}
-        onChangeWorkspace={handleWorkspaceChange}
-        user={authUser}
-        onLogout={handleLogout}
-        onViewHome={() => navigateTo("home")}
-        pendingApprovalsCount={pendingCount}
-        runtimeMode={runtimeMode}
-      >
-        <Suspense fallback={<LoadingState label="Loading module…" />}>
-          {nav === "overview" && (
-            <OverviewPage
-              workspaceId={workspaceId}
-              onNavigate={(k) => {
-                navigateTo("tower", k);
-                refreshBadges();
-              }}
-            />
-          )}
-          {nav === "agents" && <AgentsPage workspaceId={workspaceId} userRole={authUser.role} />}
-          {nav === "workflows" && (
-            <WorkflowsPage
-              workspaceId={workspaceId}
-              userRole={authUser.role}
-              onWorkflowChanged={() => refreshBadges(true)}
-            />
-          )}
-          {nav === "observability" && <ObservabilityPage workspaceId={workspaceId} />}
-          {nav === "governance" && <GovernancePage workspaceId={workspaceId} userRole={authUser.role} />}
-          {nav === "approvals" && (
-            <ApprovalsPage
-              workspaceId={workspaceId}
-              userRole={authUser.role}
-              onApprovalsChanged={() => refreshBadges(true)}
-            />
-          )}
-          {nav === "analytics" && <AnalyticsPage workspaceId={workspaceId} />}
-          {nav === "evals" && <EvalsPage workspaceId={workspaceId} userRole={authUser.role} />}
-          {nav === "admin" && authUser.role === "admin" && (
-            <AdminPage
-              workspaceId={workspaceId}
-              currentUserId={authUser.id}
-              onWorkspacesUpdated={refreshWorkspaces}
-            />
-          )}
-          {nav === "settings" && (
-            <SettingsPage
-              workspaceId={workspaceId}
-              userRole={authUser.role}
-              onSettingsUpdated={() => {
-                refreshWorkspaces();
-                refreshBadges(true);
-              }}
-            />
-          )}
-        </Suspense>
-      </ControlTowerLayout>
+      <Suspense fallback={<LoadingState label="Loading Control Tower…" />}>
+        <ControlTowerLayout
+          active={nav}
+          onNavigate={(k) => {
+            navigateTo("tower", k);
+            refreshBadges();
+          }}
+          canGoBack={canGoBack}
+          canGoForward={canGoForward}
+          onBack={handleBack}
+          onForward={handleForward}
+          workspaces={workspaces}
+          workspaceId={workspaceId}
+          onChangeWorkspace={handleWorkspaceChange}
+          user={authUser}
+          onLogout={handleLogout}
+          onViewHome={() => navigateTo("home")}
+          pendingApprovalsCount={pendingCount}
+          runtimeMode={runtimeMode}
+        >
+          <Suspense fallback={<LoadingState label="Loading module…" />}>
+            {nav === "overview" && (
+              <OverviewPage
+                workspaceId={workspaceId}
+                onNavigate={(k) => {
+                  navigateTo("tower", k);
+                  refreshBadges();
+                }}
+              />
+            )}
+            {nav === "agents" && <AgentsPage workspaceId={workspaceId} userRole={authUser.role} />}
+            {nav === "workflows" && (
+              <WorkflowsPage
+                workspaceId={workspaceId}
+                userRole={authUser.role}
+                onWorkflowChanged={() => refreshBadges(true)}
+              />
+            )}
+            {nav === "observability" && <ObservabilityPage workspaceId={workspaceId} />}
+            {nav === "governance" && <GovernancePage workspaceId={workspaceId} userRole={authUser.role} />}
+            {nav === "approvals" && (
+              <ApprovalsPage
+                workspaceId={workspaceId}
+                userRole={authUser.role}
+                onApprovalsChanged={() => refreshBadges(true)}
+              />
+            )}
+            {nav === "analytics" && <AnalyticsPage workspaceId={workspaceId} />}
+            {nav === "evals" && <EvalsPage workspaceId={workspaceId} userRole={authUser.role} />}
+            {nav === "admin" && authUser.role === "admin" && (
+              <AdminPage
+                workspaceId={workspaceId}
+                currentUserId={authUser.id}
+                onWorkspacesUpdated={refreshWorkspaces}
+              />
+            )}
+            {nav === "settings" && (
+              <SettingsPage
+                workspaceId={workspaceId}
+                userRole={authUser.role}
+                onSettingsUpdated={() => {
+                  refreshWorkspaces();
+                  refreshBadges(true);
+                }}
+              />
+            )}
+          </Suspense>
+        </ControlTowerLayout>
+      </Suspense>
     </>
   );
 }

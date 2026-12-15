@@ -1,5 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import * as THREE from "three";
+import {
+  Clock,
+  DoubleSide,
+  Group,
+  LinearFilter,
+  Mesh,
+  PerspectiveCamera,
+  PlaneGeometry,
+  SRGBColorSpace,
+  Scene,
+  ShaderMaterial,
+  TextureLoader,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from "three";
 
 const CYBORG_COLOR_URL = "/assets/cyborg-color.webp";
 const CYBORG_DEPTH_URL = "/assets/cyborg-depth.png";
@@ -19,9 +34,9 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
     const host = hostRef.current;
     if (!host) return;
 
-    let renderer: THREE.WebGLRenderer;
+    let renderer: WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+      renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     } catch {
       setWebglFallback(true);
       return;
@@ -29,35 +44,35 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setClearColor(0x000000, 0);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.outputColorSpace = SRGBColorSpace;
     renderer.domElement.style.cssText = "width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y;";
     host.appendChild(renderer.domElement);
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
+    const scene = new Scene();
+    const camera = new PerspectiveCamera(34, 1, 0.1, 50);
     camera.position.set(0, 0.0, 4.55);
 
-    const heroGroup = new THREE.Group();
+    const heroGroup = new Group();
     scene.add(heroGroup);
 
-    const loader = new THREE.TextureLoader();
+    const loader = new TextureLoader();
     const colorTex = loader.load(CYBORG_COLOR_URL);
-    colorTex.colorSpace = THREE.SRGBColorSpace;
-    colorTex.minFilter = THREE.LinearFilter;
-    colorTex.magFilter = THREE.LinearFilter;
+    colorTex.colorSpace = SRGBColorSpace;
+    colorTex.minFilter = LinearFilter;
+    colorTex.magFilter = LinearFilter;
 
     const depthTex = loader.load(CYBORG_DEPTH_URL);
-    depthTex.minFilter = THREE.LinearFilter;
-    depthTex.magFilter = THREE.LinearFilter;
+    depthTex.minFilter = LinearFilter;
+    depthTex.magFilter = LinearFilter;
 
     const uniforms = {
       uColorMap: { value: colorTex },
       uDepthMap: { value: depthTex },
       uDepthScale: { value: 0.64 },
-      uLightDir: { value: new THREE.Vector3(-0.48, 0.58, 0.72).normalize() },
+      uLightDir: { value: new Vector3(-0.48, 0.58, 0.72).normalize() },
       uRimIntensity: { value: 0.46 },
       uTime: { value: 0.0 },
-      uParallax: { value: new THREE.Vector2(0, 0) },
+      uParallax: { value: new Vector2(0, 0) },
       uHover: { value: 0.0 },
     };
 
@@ -137,18 +152,18 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
       }
     `;
 
-    const robotMat = new THREE.ShaderMaterial({
+    const robotMat = new ShaderMaterial({
       uniforms,
       vertexShader,
       fragmentShader,
       transparent: true,
       depthWrite: true,
-      side: THREE.DoubleSide,
+      side: DoubleSide,
     });
 
     // Dedicated large 3:4 sculptural plane positioned slightly right and upper inside the Hero panel
-    const robotGeo = new THREE.PlaneGeometry(2.85, 3.8, 16, 16);
-    const robotMesh = new THREE.Mesh(robotGeo, robotMat);
+    const robotGeo = new PlaneGeometry(2.85, 3.8, 16, 16);
+    const robotMesh = new Mesh(robotGeo, robotMat);
     robotMesh.position.set(0.18, 0.14, 0);
     heroGroup.add(robotMesh);
 
@@ -222,7 +237,7 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
     resize();
 
     let raf = 0;
-    const clock = new THREE.Clock();
+    const clock = new Clock();
     const animate = () => {
       raf = requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
@@ -277,5 +292,12 @@ export function AgentCoreScene({ className = "" }: { className?: string }) {
     );
   }
 
-  return <div ref={hostRef} className={`relative select-none ${className}`} aria-label="AgentProof 3D Cyborg Hero Visual" />;
+  return (
+    <div
+      ref={hostRef}
+      role="img"
+      className={`relative select-none ${className}`}
+      aria-label="AgentProof 3D Cyborg Hero Visual"
+    />
+  );
 }
