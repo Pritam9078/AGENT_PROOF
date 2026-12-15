@@ -7,7 +7,7 @@ import {
   updateSettings,
   updateWorkspaceUserRole,
 } from "../services/settingsService.js";
-import { requireAuthenticated, requireCap } from "./authMiddleware.js";
+import { requireAuthenticated, requireCap, requireRole } from "./authMiddleware.js";
 
 export async function settingsRoutes(app: FastifyInstance) {
   app.get("/api/v1/workspaces", { preHandler: requireAuthenticated }, async (req) => {
@@ -15,7 +15,7 @@ export async function settingsRoutes(app: FastifyInstance) {
   });
 
   app.get("/api/v1/settings", { preHandler: requireCap("settings.view") }, async (req) => {
-    return getSettings(req.actor.workspaceId);
+    return getSettings(req.actor.workspaceId, req.actor.userRole === "admin");
   });
 
   app.patch("/api/v1/settings", { preHandler: requireCap("settings.manage") }, async (req) => {
@@ -36,7 +36,7 @@ export async function settingsRoutes(app: FastifyInstance) {
     return updateSettings(req.actor.workspaceId, req.actor.userName, body);
   });
 
-  app.post("/api/v1/settings/users", { preHandler: requireCap("settings.manage") }, async (req, reply) => {
+  app.post("/api/v1/settings/users", { preHandler: requireRole("admin") }, async (req, reply) => {
     const body = z
       .object({
         name: z.string().trim().min(2).max(80),
@@ -47,7 +47,7 @@ export async function settingsRoutes(app: FastifyInstance) {
     return reply.code(201).send(await addWorkspaceUser(req.actor.workspaceId, req.actor.userName, body));
   });
 
-  app.patch("/api/v1/settings/users/:userId", { preHandler: requireCap("settings.manage") }, async (req) => {
+  app.patch("/api/v1/settings/users/:userId", { preHandler: requireRole("admin") }, async (req) => {
     const { userId } = req.params as { userId: string };
     const body = z.object({ role: z.enum(["admin", "operator", "approver", "auditor"]) }).parse(req.body);
     return updateWorkspaceUserRole(req.actor.workspaceId, userId, body.role, req.actor.userName);

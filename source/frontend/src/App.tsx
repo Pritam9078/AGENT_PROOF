@@ -353,17 +353,25 @@ export function App() {
               }}
             />
           )}
-          {nav === "agents" && <AgentsPage workspaceId={workspaceId} />}
+          {nav === "agents" && <AgentsPage workspaceId={workspaceId} userRole={authUser.role} />}
           {nav === "workflows" && (
-            <WorkflowsPage workspaceId={workspaceId} onWorkflowChanged={() => refreshBadges(true)} />
+            <WorkflowsPage
+              workspaceId={workspaceId}
+              userRole={authUser.role}
+              onWorkflowChanged={() => refreshBadges(true)}
+            />
           )}
           {nav === "observability" && <ObservabilityPage workspaceId={workspaceId} />}
-          {nav === "governance" && <GovernancePage workspaceId={workspaceId} />}
+          {nav === "governance" && <GovernancePage workspaceId={workspaceId} userRole={authUser.role} />}
           {nav === "approvals" && (
-            <ApprovalsPage workspaceId={workspaceId} onApprovalsChanged={() => refreshBadges(true)} />
+            <ApprovalsPage
+              workspaceId={workspaceId}
+              userRole={authUser.role}
+              onApprovalsChanged={() => refreshBadges(true)}
+            />
           )}
           {nav === "analytics" && <AnalyticsPage workspaceId={workspaceId} />}
-          {nav === "evals" && <EvalsPage workspaceId={workspaceId} />}
+          {nav === "evals" && <EvalsPage workspaceId={workspaceId} userRole={authUser.role} />}
           {nav === "admin" && authUser.role === "admin" && (
             <AdminPage
               workspaceId={workspaceId}
@@ -374,6 +382,7 @@ export function App() {
           {nav === "settings" && (
             <SettingsPage
               workspaceId={workspaceId}
+              userRole={authUser.role}
               onSettingsUpdated={() => {
                 refreshWorkspaces();
                 refreshBadges(true);

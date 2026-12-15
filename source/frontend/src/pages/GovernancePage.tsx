@@ -14,7 +14,8 @@ import {
 import { DataTable, type Column } from "@/components/ap/DataTable";
 import { Modal } from "@/components/ui/Modal";
 import { apiDownload, apiRequest, getCachedApi } from "@/services/api";
-import type { PolicyItem, Severity } from "@/types";
+import { hasCapability } from "@/services/rbac";
+import type { PolicyItem, RoleName, Severity } from "@/types";
 
 interface GovernanceResponse {
   policies: PolicyItem[];
@@ -100,7 +101,8 @@ interface GovernanceResponse {
   roleMatrix: Record<string, string[]>;
 }
 
-export function GovernancePage({ workspaceId }: { workspaceId: string }) {
+export function GovernancePage({ workspaceId, userRole }: { workspaceId: string; userRole: RoleName }) {
+  const canManageGovernance = hasCapability(userRole, "governance.manage");
   const initialCached = getCachedApi<GovernanceResponse>("/governance", workspaceId);
   const [data, setData] = useState<GovernanceResponse | null>(initialCached);
   const [loading, setLoading] = useState(!initialCached);
@@ -245,11 +247,14 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
     {
       key: "state",
       header: "Enforcement",
-      cell: (p) => (
-        <PillButton size="sm" variant={p.enabled ? "primary" : "outline"} onClick={() => togglePolicy(p)}>
-          {p.enabled ? "Active" : "Disabled"}
-        </PillButton>
-      ),
+      cell: (p) =>
+        canManageGovernance ? (
+          <PillButton size="sm" variant={p.enabled ? "primary" : "outline"} onClick={() => togglePolicy(p)}>
+            {p.enabled ? "Active" : "Disabled"}
+          </PillButton>
+        ) : (
+          <StatusBadge status={p.enabled ? "active" : "disabled"} />
+        ),
     },
   ];
 
@@ -291,12 +296,16 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
             <PillButton variant="outline" onClick={verifyChain}>
               <ShieldCheck className="size-4" /> Verify Audit Chain
             </PillButton>
-            <PillButton variant="outline" onClick={anchorCheckpoint} disabled={anchoring}>
-              <Blocks className="size-4" /> {anchoring ? "Anchoring…" : "Anchor On-Chain"}
-            </PillButton>
-            <PillButton onClick={() => setCreateOpen(true)}>
-              <Plus className="size-4" /> New Policy
-            </PillButton>
+            {canManageGovernance && (
+              <>
+                <PillButton variant="outline" onClick={anchorCheckpoint} disabled={anchoring}>
+                  <Blocks className="size-4" /> {anchoring ? "Anchoring…" : "Anchor On-Chain"}
+                </PillButton>
+                <PillButton onClick={() => setCreateOpen(true)}>
+                  <Plus className="size-4" /> New Policy
+                </PillButton>
+              </>
+            )}
           </>
         }
       />
@@ -482,7 +491,7 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
                   <span>
                     Agent: <strong className="text-foreground">{al.agent_name}</strong> · {fmtTime(al.created_at)}
                   </span>
-                  {al.status !== "resolved" && (
+                  {canManageGovernance && al.status !== "resolved" && (
                     <PillButton size="sm" variant="outline" onClick={() => resolveAlert(al.id)}>
                       Mark Resolved
                     </PillButton>
@@ -552,87 +561,89 @@ export function GovernancePage({ workspaceId }: { workspaceId: string }) {
       )}
 
       {/* Create Policy Modal */}
-      <Modal
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        title="Create Governance Policy"
-        description="Enforce tool restrictions, HITL gates, or budget thresholds across agents."
-      >
-        <form onSubmit={handleCreatePolicy} className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
+      {canManageGovernance && (
+        <Modal
+          open={createOpen}
+          onClose={() => setCreateOpen(false)}
+          title="Create Governance Policy"
+          description="Enforce tool restrictions, HITL gates, or budget thresholds across agents."
+        >
+          <form onSubmit={handleCreatePolicy} className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="text-xs font-medium text-muted-foreground">Policy Name</label>
+                <input
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Restrict External Payouts"
+                  className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground">Rule Type</label>
+                <select
+                  value={ruleType}
+                  onChange={(e) => setRuleType(e.target.value as any)}
+                  className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+                >
+                  <option value="hitl_gate">HITL Gate (Require Human Approval)</option>
+                  <option value="tool_restriction">Tool Restriction (Hard Block)</option>
+                  <option value="budget_cap">Budget Cap (Token / Cost Threshold)</option>
+                </select>
+              </div>
+            </div>
             <div>
-              <label className="text-xs font-medium text-muted-foreground">Policy Name</label>
+              <label className="text-xs font-medium text-muted-foreground">Description</label>
               <input
                 required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Restrict External Payouts"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Explain why and when this rule triggers…"
                 className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
               />
             </div>
-            <div>
-              <label className="text-xs font-medium text-muted-foreground">Rule Type</label>
-              <select
-                value={ruleType}
-                onChange={(e) => setRuleType(e.target.value as any)}
-                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
-              >
-                <option value="hitl_gate">HITL Gate (Require Human Approval)</option>
-                <option value="tool_restriction">Tool Restriction (Hard Block)</option>
-                <option value="budget_cap">Budget Cap (Token / Cost Threshold)</option>
-              </select>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="text-xs font-medium text-muted-foreground">Target Tools (comma-sep)</label>
+                <input
+                  value={toolsText}
+                  onChange={(e) => setToolsText(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground">Max Tokens</label>
+                <input
+                  type="number"
+                  value={maxTokens}
+                  onChange={(e) => setMaxTokens(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground">Risk Severity</label>
+                <select
+                  value={riskLevel}
+                  onChange={(e) => setRiskLevel(e.target.value as Severity)}
+                  className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+                >
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                  <option value="critical">Critical</option>
+                </select>
+              </div>
             </div>
-          </div>
-          <div>
-            <label className="text-xs font-medium text-muted-foreground">Description</label>
-            <input
-              required
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Explain why and when this rule triggers…"
-              className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
-            />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div>
-              <label className="text-xs font-medium text-muted-foreground">Target Tools (comma-sep)</label>
-              <input
-                value={toolsText}
-                onChange={(e) => setToolsText(e.target.value)}
-                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
-              />
+            <div className="flex justify-end gap-2 pt-2">
+              <PillButton variant="outline" onClick={() => setCreateOpen(false)}>
+                Cancel
+              </PillButton>
+              <PillButton type="submit">Activate Policy</PillButton>
             </div>
-            <div>
-              <label className="text-xs font-medium text-muted-foreground">Max Tokens</label>
-              <input
-                type="number"
-                value={maxTokens}
-                onChange={(e) => setMaxTokens(e.target.value)}
-                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-muted-foreground">Risk Severity</label>
-              <select
-                value={riskLevel}
-                onChange={(e) => setRiskLevel(e.target.value as Severity)}
-                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="critical">Critical</option>
-              </select>
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <PillButton variant="outline" onClick={() => setCreateOpen(false)}>
-              Cancel
-            </PillButton>
-            <PillButton type="submit">Activate Policy</PillButton>
-          </div>
-        </form>
-      </Modal>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

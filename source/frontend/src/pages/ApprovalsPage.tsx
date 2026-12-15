@@ -14,15 +14,19 @@ import {
 } from "@/components/ap/Kit";
 import { Modal } from "@/components/ui/Modal";
 import { apiRequest, getCachedApi } from "@/services/api";
-import type { ApprovalItem } from "@/types";
+import { hasCapability } from "@/services/rbac";
+import type { ApprovalItem, RoleName } from "@/types";
 
 export function ApprovalsPage({
   workspaceId,
+  userRole,
   onApprovalsChanged,
 }: {
   workspaceId: string;
+  userRole: RoleName;
   onApprovalsChanged: () => void;
 }) {
+  const canDecide = hasCapability(userRole, "approvals.decide");
   const initialCached = getCachedApi<{ items: ApprovalItem[] }>("/approvals?status=all", workspaceId);
   const [items, setItems] = useState<ApprovalItem[]>(initialCached?.items ?? []);
   const [filter, setFilter] = useState<"all" | "pending" | "approved" | "rejected">("all");
@@ -151,30 +155,36 @@ export function ApprovalsPage({
 
               <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4">
                 {ap.status === "pending" ? (
-                  <>
-                    <span className="text-xs text-muted-foreground">Awaiting reviewer decision</span>
-                    <div className="flex gap-2">
-                      <PillButton
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setReviewing({ item: ap, decision: "rejected" });
-                          setNotes("");
-                        }}
-                      >
-                        <X className="size-3.5" /> Reject
-                      </PillButton>
-                      <PillButton
-                        size="sm"
-                        onClick={() => {
-                          setReviewing({ item: ap, decision: "approved" });
-                          setNotes("Verified parameters and risk context.");
-                        }}
-                      >
-                        <Check className="size-3.5" /> Approve & Resume
-                      </PillButton>
-                    </div>
-                  </>
+                  canDecide ? (
+                    <>
+                      <span className="text-xs text-muted-foreground">Awaiting reviewer decision</span>
+                      <div className="flex gap-2">
+                        <PillButton
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setReviewing({ item: ap, decision: "rejected" });
+                            setNotes("");
+                          }}
+                        >
+                          <X className="size-3.5" /> Reject
+                        </PillButton>
+                        <PillButton
+                          size="sm"
+                          onClick={() => {
+                            setReviewing({ item: ap, decision: "approved" });
+                            setNotes("Verified parameters and risk context.");
+                          }}
+                        >
+                          <Check className="size-3.5" /> Approve & Resume
+                        </PillButton>
+                      </div>
+                    </>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">
+                      Awaiting Approver or Admin review (read-only for {userRole})
+                    </span>
+                  )
                 ) : (
                   <div className="w-full text-xs text-muted-foreground">
                     <SectionHeading title="" />

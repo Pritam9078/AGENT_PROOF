@@ -12,15 +12,19 @@ import {
 } from "@/components/ap/Kit";
 import { Modal } from "@/components/ui/Modal";
 import { apiRequest, apiStreamPost, getCachedApi } from "@/services/api";
-import type { AgentItem, WorkflowDef, WorkflowNodeDef, WorkflowRun } from "@/types";
+import { hasCapability } from "@/services/rbac";
+import type { AgentItem, RoleName, WorkflowDef, WorkflowNodeDef, WorkflowRun } from "@/types";
 
 export function WorkflowsPage({
   workspaceId,
+  userRole,
   onWorkflowChanged,
 }: {
   workspaceId: string;
+  userRole: RoleName;
   onWorkflowChanged?: () => void;
 }) {
+  const canExecute = hasCapability(userRole, "workflows.execute");
   const cachedWf = getCachedApi<{ workflows: WorkflowDef[]; runs: WorkflowRun[] }>("/workflows", workspaceId);
   const cachedAg = getCachedApi<{ items: AgentItem[] }>("/agents", workspaceId);
   const [workflows, setWorkflows] = useState<WorkflowDef[]>(cachedWf?.workflows ?? []);
@@ -186,26 +190,28 @@ export function WorkflowsPage({
         title="Workflow Orchestration"
         description="Design sequential, parallel, or hybrid multi-agent DAG pipelines, execute live runs, visualize agent-to-agent handoffs, and retry failed steps."
         actions={
-          <PillButton
-            onClick={() => {
-              if (agents.length > 0) {
-                setNodes((prev) =>
-                  prev.map((n, idx) => {
-                    if (agents.some((a) => a.id === n.agentId)) return n;
-                    const fallback = agents[idx % agents.length];
-                    return {
-                      ...n,
-                      agentId: fallback.id,
-                      toolName: fallback.tools[0] ?? n.toolName,
-                    };
-                  }),
-                );
-              }
-              setCreateOpen(true);
-            }}
-          >
-            <Plus className="size-4" /> Create Workflow
-          </PillButton>
+          canExecute ? (
+            <PillButton
+              onClick={() => {
+                if (agents.length > 0) {
+                  setNodes((prev) =>
+                    prev.map((n, idx) => {
+                      if (agents.some((a) => a.id === n.agentId)) return n;
+                      const fallback = agents[idx % agents.length];
+                      return {
+                        ...n,
+                        agentId: fallback.id,
+                        toolName: fallback.tools[0] ?? n.toolName,
+                      };
+                    }),
+                  );
+                }
+                setCreateOpen(true);
+              }}
+            >
+              <Plus className="size-4" /> Create Workflow
+            </PillButton>
+          ) : undefined
         }
       />
 
@@ -245,13 +251,15 @@ export function WorkflowsPage({
 
               <div className="mt-4 flex items-center justify-between border-t pt-3">
                 <span className="text-[11px] text-muted-foreground">By {wf.created_by}</span>
-                <PillButton
-                  size="sm"
-                  disabled={executingId === wf.id}
-                  onClick={() => handleExecute(wf.id)}
-                >
-                  <Play className="size-3.5" /> {executingId === wf.id ? "Streaming…" : "Execute"}
-                </PillButton>
+                {canExecute && (
+                  <PillButton
+                    size="sm"
+                    disabled={executingId === wf.id}
+                    onClick={() => handleExecute(wf.id)}
+                  >
+                    <Play className="size-3.5" /> {executingId === wf.id ? "Streaming…" : "Execute"}
+                  </PillButton>
+                )}
               </div>
             </div>
           ))}
@@ -327,7 +335,7 @@ export function WorkflowsPage({
                     </p>
                   )}
                 </div>
-                {selectedRun.status === "failed" && (
+                {canExecute && selectedRun.status === "failed" && (
                   <PillButton size="sm" onClick={() => handleRetry(selectedRun.id)}>
                     <RotateCcw className="size-3.5" /> Retry Failed Steps
                   </PillButton>

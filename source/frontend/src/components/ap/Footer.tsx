@@ -198,7 +198,7 @@ export function Footer({
             AgentProof enforces deterministic policy gates, RBAC workspace isolation, and SHA-256 + NIST PQC ledger
             attestation cleanly across live Groq Cloud and offline simulation runtimes.
           </p>
-          <p className="shrink-0">© 2026 AgentProof Control Tower · Pritam Das</p>
+          <p className="shrink-0">© 2026 AgentProof Control Tower</p>
         </div>
       </div>
     </footer>

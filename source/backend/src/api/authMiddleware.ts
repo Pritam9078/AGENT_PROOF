@@ -104,3 +104,14 @@ export function requireCap(cap: Capability) {
     }
   };
 }
+
+export function requireRole(...roles: RoleName[]) {
+  return async (req: FastifyRequest): Promise<void> => {
+    if (!req.actor?.authenticated) {
+      throw unauthorized("Valid Bearer session token required. Sign in via /api/v1/auth/login.");
+    }
+    if (!roles.includes(req.actor.userRole)) {
+      throw forbidden(`Role "${req.actor.userRole}" is not authorized. Required role: ${roles.join(" | ")}.`);
+    }
+  };
+}

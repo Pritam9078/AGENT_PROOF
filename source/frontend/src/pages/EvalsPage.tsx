@@ -22,7 +22,8 @@ import {
 } from "@/components/ap/Kit";
 import { DataTable, type Column } from "@/components/ap/DataTable";
 import { apiRequest, getCachedApi } from "@/services/api";
-import type { AgentItem } from "@/types";
+import { hasCapability } from "@/services/rbac";
+import type { AgentItem, RoleName } from "@/types";
 
 interface EvalRun {
   id: string;
@@ -59,7 +60,8 @@ const EVAL_PRESETS = [
   },
 ];
 
-export function EvalsPage({ workspaceId }: { workspaceId: string }) {
+export function EvalsPage({ workspaceId, userRole }: { workspaceId: string; userRole: RoleName }) {
+  const canRunEval = hasCapability(userRole, "workflows.execute");
   const cachedAg = getCachedApi<{ items: AgentItem[] }>("/agents", workspaceId);
   const cachedEv = getCachedApi<{ items: EvalRun[] }>("/evals", workspaceId);
   const [agents, setAgents] = useState<AgentItem[]>(cachedAg?.items ?? []);
@@ -210,7 +212,8 @@ export function EvalsPage({ workspaceId }: { workspaceId: string }) {
       />
 
       {/* Run Benchmark Form */}
-      <form onSubmit={handleRunEval} className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs space-y-4 sm:p-6">
+      {canRunEval && (
+        <form onSubmit={handleRunEval} className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs space-y-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SectionHeading title="New A/B Evaluation Run" description="Compare two agent/model configurations on the exact same scenario" />
           <div className="flex flex-wrap gap-1.5">
@@ -316,6 +319,7 @@ export function EvalsPage({ workspaceId }: { workspaceId: string }) {
           </PillButton>
         </div>
       </form>
+      )}
 
       {/* Side-by-Side Winner & Chart */}
       {selected && (

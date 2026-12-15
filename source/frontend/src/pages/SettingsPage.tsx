@@ -39,11 +39,14 @@ interface SettingsResponse {
 
 export function SettingsPage({
   workspaceId,
+  userRole,
   onSettingsUpdated,
 }: {
   workspaceId: string;
+  userRole: RoleName;
   onSettingsUpdated: () => void;
 }) {
+  const isAdmin = userRole === "admin";
   const initialCached = getCachedApi<SettingsResponse>("/settings", workspaceId);
   const [data, setData] = useState<SettingsResponse | null>(initialCached);
   const [loading, setLoading] = useState(!initialCached);
@@ -102,6 +105,7 @@ export function SettingsPage({
 
   const saveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAdmin) return;
     try {
       await apiRequest("/settings", {
         method: "PATCH",
@@ -184,7 +188,11 @@ export function SettingsPage({
     <div className="space-y-6">
       <PageHeader
         title="Settings & Provider Configuration"
-        description="Manage workspace environment, model provider runtime mode, RBAC team members, and notification preferences."
+        description={
+          isAdmin
+            ? "Manage workspace environment, model provider runtime mode, RBAC team members, and notification preferences."
+            : "View workspace environment and provider runtime mode, and manage your account security."
+        }
       />
 
       <form onSubmit={saveSettings} className="grid gap-6 lg:grid-cols-2">
@@ -194,8 +202,9 @@ export function SettingsPage({
             <label className="text-xs font-medium text-muted-foreground">Workspace Name</label>
             <input
               value={wsName}
+              disabled={!isAdmin}
               onChange={(e) => setWsName(e.target.value)}
-              className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+              className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm disabled:opacity-60"
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -203,8 +212,9 @@ export function SettingsPage({
               <label className="text-xs font-medium text-muted-foreground">Environment</label>
               <select
                 value={envName}
+                disabled={!isAdmin}
                 onChange={(e) => setEnvName(e.target.value)}
-                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm disabled:opacity-60"
               >
                 <option value="production">production</option>
                 <option value="staging">staging</option>
@@ -216,8 +226,9 @@ export function SettingsPage({
               <input
                 type="number"
                 value={retentionDays}
+                disabled={!isAdmin}
                 onChange={(e) => setRetentionDays(e.target.value)}
-                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm disabled:opacity-60"
               />
             </div>
           </div>
@@ -231,9 +242,20 @@ export function SettingsPage({
               ["Alert on governance policy block", notifyPolicy, setNotifyPolicy],
               ["Alert on HITL approval request", notifyApproval, setNotifyApproval],
             ].map(([label, checked, setter]: any) => (
-              <label key={label} className="flex items-center justify-between rounded-xl border px-3 py-2 text-xs cursor-pointer">
+              <label
+                key={label}
+                className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs ${
+                  isAdmin ? "cursor-pointer" : "opacity-60 cursor-not-allowed"
+                }`}
+              >
                 <span>{label}</span>
-                <input type="checkbox" checked={checked} onChange={(e) => setter(e.target.checked)} className="size-4" />
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={!isAdmin}
+                  onChange={(e) => setter(e.target.checked)}
+                  className="size-4"
+                />
               </label>
             ))}
           </div>
@@ -259,6 +281,7 @@ export function SettingsPage({
             <label className="text-xs font-medium text-muted-foreground">Execution Runtime Mode</label>
             <select
               value={providerMode}
+              disabled={!isAdmin}
               onChange={(e) => {
                 const next = e.target.value as "simulator" | "groq" | "openai_compat";
                 setProviderMode(next);
@@ -269,7 +292,7 @@ export function SettingsPage({
                   }
                 }
               }}
-              className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+              className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm disabled:opacity-60"
             >
               <option value="simulator">Deterministic Simulator (Built-in)</option>
               <option value="groq">Groq Cloud (openai/gpt-oss-20b &amp; 120b — Fast Live Runtime)</option>
@@ -281,37 +304,47 @@ export function SettingsPage({
               <label className="text-xs font-medium text-muted-foreground">Default Model</label>
               <input
                 value={defaultModel}
+                disabled={!isAdmin}
                 onChange={(e) => setDefaultModel(e.target.value)}
-                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm disabled:opacity-60"
               />
             </div>
             <div>
               <label className="text-xs font-medium text-muted-foreground">API Base URL</label>
               <input
                 value={apiEndpoint}
+                disabled={!isAdmin}
                 onChange={(e) => setApiEndpoint(e.target.value)}
-                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm disabled:opacity-60"
               />
             </div>
           </div>
 
-          <div className="flex justify-end pt-3">
-            <PillButton type="submit">
-              <Save className="size-4" /> Save Configuration
-            </PillButton>
-          </div>
+          {isAdmin ? (
+            <div className="flex justify-end pt-3">
+              <PillButton type="submit">
+                <Save className="size-4" /> Save Configuration
+              </PillButton>
+            </div>
+          ) : (
+            <p className="pt-2 text-xs text-muted-foreground">
+              Read-only view — workspace configuration and RBAC user management are restricted to administrators.
+            </p>
+          )}
         </div>
       </form>
 
-      {/* Users & Roles */}
-      <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6">
-        <SectionHeading title="Users & Role Management" description="Manage operator access across workspace control planes">
-          <PillButton size="sm" onClick={() => setInviteOpen(true)}>
-            <Plus className="size-3.5" /> Add Member
-          </PillButton>
-        </SectionHeading>
-        <DataTable caption="Workspace Users" columns={userCols} rows={data.users} rowKey={(u) => u.id} />
-      </div>
+      {/* Users & Roles (Admin only) */}
+      {isAdmin && (
+        <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-xs sm:p-6">
+          <SectionHeading title="Users & Role Management" description="Manage operator access across workspace control planes">
+            <PillButton size="sm" onClick={() => setInviteOpen(true)}>
+              <Plus className="size-3.5" /> Add Member
+            </PillButton>
+          </SectionHeading>
+          <DataTable caption="Workspace Users" columns={userCols} rows={data.users} rowKey={(u) => u.id} />
+        </div>
+      )}
 
       {/* Account Password Update */}
       <form
@@ -366,48 +399,50 @@ export function SettingsPage({
         </div>
       </form>
 
-      <Modal open={inviteOpen} onClose={() => setInviteOpen(false)} title="Add Workspace Operator" description="Assign an RBAC role for AgentProof governance.">
-        <form onSubmit={inviteUser} className="space-y-4">
-          <div>
-            <label className="text-xs font-medium text-muted-foreground">Full Name</label>
-            <input
-              required
-              value={invName}
-              onChange={(e) => setInvName(e.target.value)}
-              className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
-            />
-          </div>
-          <div>
-            <label className="text-xs font-medium text-muted-foreground">Email</label>
-            <input
-              required
-              type="email"
-              value={invEmail}
-              onChange={(e) => setInvEmail(e.target.value)}
-              className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
-            />
-          </div>
-          <div>
-            <label className="text-xs font-medium text-muted-foreground">Role</label>
-            <select
-              value={invRole}
-              onChange={(e) => setInvRole(e.target.value as RoleName)}
-              className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
-            >
-              <option value="operator">Operator</option>
-              <option value="approver">Approver</option>
-              <option value="auditor">Auditor</option>
-              <option value="admin">Admin</option>
-            </select>
-          </div>
-          <div className="flex justify-end gap-2">
-            <PillButton variant="outline" onClick={() => setInviteOpen(false)}>
-              Cancel
-            </PillButton>
-            <PillButton type="submit">Add Operator</PillButton>
-          </div>
-        </form>
-      </Modal>
+      {isAdmin && (
+        <Modal open={inviteOpen} onClose={() => setInviteOpen(false)} title="Add Workspace Operator" description="Assign an RBAC role for AgentProof governance.">
+          <form onSubmit={inviteUser} className="space-y-4">
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Full Name</label>
+              <input
+                required
+                value={invName}
+                onChange={(e) => setInvName(e.target.value)}
+                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Email</label>
+              <input
+                required
+                type="email"
+                value={invEmail}
+                onChange={(e) => setInvEmail(e.target.value)}
+                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Role</label>
+              <select
+                value={invRole}
+                onChange={(e) => setInvRole(e.target.value as RoleName)}
+                className="mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm"
+              >
+                <option value="operator">Operator</option>
+                <option value="approver">Approver</option>
+                <option value="auditor">Auditor</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+            <div className="flex justify-end gap-2">
+              <PillButton variant="outline" onClick={() => setInviteOpen(false)}>
+                Cancel
+              </PillButton>
+              <PillButton type="submit">Add Operator</PillButton>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

@@ -140,4 +140,83 @@ describe("Authentication, Sessions & Role Authorization", () => {
     expect(relogin.statusCode).toBe(200);
     await app.close();
   });
+
+  it("restricts viewing and modifying RBAC users/roles in settings strictly to admin", async () => {
+    const app = await buildApp({ logger: false });
+
+    const loginAs = async (email: string) => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/login",
+        payload: { email, password: "AgentProof!2026" },
+      });
+      expect(res.statusCode).toBe(200);
+      return res.json().token as string;
+    };
+
+    const [adminToken, operatorToken, approverToken, auditorToken] = await Promise.all([
+      loginAs("pritam@agentproof.dev"),
+      loginAs("elena@agentproof.dev"),
+      loginAs("marcus@agentproof.dev"),
+      loginAs("sora@agentproof.dev"),
+    ]);
+
+    // Admin can view RBAC users
+    const adminSettings = await app.inject({
+      method: "GET",
+      url: "/api/v1/settings",
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(adminSettings.statusCode).toBe(200);
+    const adminUsers = adminSettings.json().users;
+    expect(adminUsers.length).toBeGreaterThan(0);
+
+    // Operator, Approver, and Auditor cannot view or mutate RBAC users
+    for (const token of [operatorToken, approverToken, auditorToken]) {
+      const settingsRes = await app.inject({
+        method: "GET",
+        url: "/api/v1/settings",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      expect(settingsRes.statusCode).toBe(200);
+      expect(settingsRes.json().users).toEqual([]);
+
+      const addRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/settings/users",
+        headers: { Authorization: `Bearer ${token}` },
+        payload: { name: "Unauthorized Add", email: "unauth@agentproof.dev", role: "admin" },
+      });
+      expect(addRes.statusCode).toBe(403);
+
+      const patchRes = await app.inject({
+        method: "PATCH",
+        url: `/api/v1/settings/users/${adminUsers[1].id}`,
+        headers: { Authorization: `Bearer ${token}` },
+        payload: { role: "admin" },
+      });
+      expect(patchRes.statusCode).toBe(403);
+    }
+
+    // Admin can invite and update RBAC role
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/v1/settings/users",
+      headers: { Authorization: `Bearer ${adminToken}` },
+      payload: { name: "RBAC Test User", email: "rbactest@agentproof.dev", role: "operator" },
+    });
+    expect(created.statusCode).toBe(201);
+    const newUserId = created.json().id;
+
+    const promoted = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/settings/users/${newUserId}`,
+      headers: { Authorization: `Bearer ${adminToken}` },
+      payload: { role: "approver" },
+    });
+    expect(promoted.statusCode).toBe(200);
+    expect(promoted.json().role).toBe("approver");
+
+    await app.close();
+  });
 });

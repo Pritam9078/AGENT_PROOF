@@ -15,9 +15,12 @@ import {
 import { DataTable, type Column } from "@/components/ap/DataTable";
 import { Modal } from "@/components/ui/Modal";
 import { apiRequest, getCachedApi } from "@/services/api";
-import type { AgentItem, Severity } from "@/types";
+import { hasCapability } from "@/services/rbac";
+import type { AgentItem, RoleName, Severity } from "@/types";
 
-export function AgentsPage({ workspaceId }: { workspaceId: string }) {
+export function AgentsPage({ workspaceId, userRole }: { workspaceId: string; userRole: RoleName }) {
+  const canManageAgents = hasCapability(userRole, "agents.manage");
+  const canExecuteWorkflows = hasCapability(userRole, "workflows.execute");
   const initialCached = getCachedApi<{ items: AgentItem[] }>("/agents", workspaceId);
   const [agents, setAgents] = useState<AgentItem[]>(initialCached?.items ?? []);
   const [loading, setLoading] = useState(!initialCached);
@@ -240,35 +243,45 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
     },
     { key: "status", header: "Status", cell: (a) => <StatusBadge status={a.status} /> },
     { key: "health", header: "Health", cell: (a) => <StatusBadge status={a.health} /> },
-    {
-      key: "actions",
-      header: "Lifecycle Controls",
-      cell: (a) => (
-        <div className="flex items-center gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-          {a.status !== "active" && (
-            <PillButton size="sm" variant="outline" onClick={() => handleLifecycle(a.id, "start")} title="Start">
-              <Play className="size-3.5" />
-            </PillButton>
-          )}
-          {a.status === "active" && (
-            <PillButton size="sm" variant="outline" onClick={() => handleLifecycle(a.id, "pause")} title="Pause">
-              <Pause className="size-3.5" />
-            </PillButton>
-          )}
-          <PillButton size="sm" variant="outline" onClick={() => handleLifecycle(a.id, "restart")} title="Restart">
-            <RotateCw className="size-3.5" />
-          </PillButton>
-          {a.status !== "stopped" && (
-            <PillButton size="sm" variant="outline" onClick={() => handleLifecycle(a.id, "stop")} title="Stop">
-              <Square className="size-3.5" />
-            </PillButton>
-          )}
-          <PillButton size="sm" variant="outline" onClick={() => openSandbox(a)} title="Test in Live Sandbox">
-            <FlaskConical className="size-3.5" /> Sandbox
-          </PillButton>
-        </div>
-      ),
-    },
+    ...(canManageAgents || canExecuteWorkflows
+      ? [
+          {
+            key: "actions",
+            header: "Lifecycle Controls",
+            cell: (a: AgentItem) => (
+              <div className="flex items-center gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                {canManageAgents && (
+                  <>
+                    {a.status !== "active" && (
+                      <PillButton size="sm" variant="outline" onClick={() => handleLifecycle(a.id, "start")} title="Start">
+                        <Play className="size-3.5" />
+                      </PillButton>
+                    )}
+                    {a.status === "active" && (
+                      <PillButton size="sm" variant="outline" onClick={() => handleLifecycle(a.id, "pause")} title="Pause">
+                        <Pause className="size-3.5" />
+                      </PillButton>
+                    )}
+                    <PillButton size="sm" variant="outline" onClick={() => handleLifecycle(a.id, "restart")} title="Restart">
+                      <RotateCw className="size-3.5" />
+                    </PillButton>
+                    {a.status !== "stopped" && (
+                      <PillButton size="sm" variant="outline" onClick={() => handleLifecycle(a.id, "stop")} title="Stop">
+                        <Square className="size-3.5" />
+                      </PillButton>
+                    )}
+                  </>
+                )}
+                {canExecuteWorkflows && (
+                  <PillButton size="sm" variant="outline" onClick={() => openSandbox(a)} title="Test in Live Sandbox">
+                    <FlaskConical className="size-3.5" /> Sandbox
+                  </PillButton>
+                )}
+              </div>
+            ),
+          },
+        ]
+      : []),
   ];
 
   if (loading) return <LoadingState label="Loading agent directory…" />;
@@ -280,9 +293,11 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
         title="Agent Management"
         description="Register autonomous agents, configure model bindings and tool allowlists, inspect versions, and control live execution state."
         actions={
-          <PillButton onClick={() => setRegisterOpen(true)}>
-            <Plus className="size-4" /> Register Agent
-          </PillButton>
+          canManageAgents ? (
+            <PillButton onClick={() => setRegisterOpen(true)}>
+              <Plus className="size-4" /> Register Agent
+            </PillButton>
+          ) : undefined
         }
       />
 
@@ -464,43 +479,45 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
               </div>
             </div>
 
-            <div className="border-t pt-4">
-              <SectionHeading title="Deploy New Agent Version" />
-              <form onSubmit={handleBumpVersion} className="grid gap-2 sm:grid-cols-3">
-                <input
-                  required
-                  value={newVer}
-                  onChange={(e) => setNewVer(e.target.value)}
-                  placeholder="e.g. v2.5.0"
-                  className="h-9 rounded-xl border bg-background px-3 text-xs"
-                />
-                <select
-                  value={newModel}
-                  onChange={(e) => setNewModel(e.target.value)}
-                  className="h-9 rounded-xl border bg-background px-3 text-xs"
-                >
-                  <option value="openai/gpt-oss-20b">openai/gpt-oss-20b (Groq Fast)</option>
-                  <option value="openai/gpt-oss-120b">openai/gpt-oss-120b (Groq Reasoning)</option>
-                  <option value="qwen/qwen3.8-27b">qwen/qwen3.8-27b (Groq)</option>
-                  <option value="gpt-4o-mini">gpt-4o-mini</option>
-                  <option value="gpt-4o">gpt-4o</option>
-                  <option value="claude-3-5-sonnet">claude-3-5-sonnet</option>
-                  <option value="gemini-2.5-flash">gemini-2.5-flash</option>
-                </select>
-                <input
-                  required
-                  value={changelog}
-                  onChange={(e) => setChangelog(e.target.value)}
-                  placeholder="Release changelog…"
-                  className="h-9 rounded-xl border bg-background px-3 text-xs"
-                />
-                <div className="sm:col-span-3 flex justify-end">
-                  <PillButton type="submit" size="sm">
-                    Publish Version
-                  </PillButton>
-                </div>
-              </form>
-            </div>
+            {canManageAgents && (
+              <div className="border-t pt-4">
+                <SectionHeading title="Deploy New Agent Version" />
+                <form onSubmit={handleBumpVersion} className="grid gap-2 sm:grid-cols-3">
+                  <input
+                    required
+                    value={newVer}
+                    onChange={(e) => setNewVer(e.target.value)}
+                    placeholder="e.g. v2.5.0"
+                    className="h-9 rounded-xl border bg-background px-3 text-xs"
+                  />
+                  <select
+                    value={newModel}
+                    onChange={(e) => setNewModel(e.target.value)}
+                    className="h-9 rounded-xl border bg-background px-3 text-xs"
+                  >
+                    <option value="openai/gpt-oss-20b">openai/gpt-oss-20b (Groq Fast)</option>
+                    <option value="openai/gpt-oss-120b">openai/gpt-oss-120b (Groq Reasoning)</option>
+                    <option value="qwen/qwen3.8-27b">qwen/qwen3.8-27b (Groq)</option>
+                    <option value="gpt-4o-mini">gpt-4o-mini</option>
+                    <option value="gpt-4o">gpt-4o</option>
+                    <option value="claude-3-5-sonnet">claude-3-5-sonnet</option>
+                    <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                  </select>
+                  <input
+                    required
+                    value={changelog}
+                    onChange={(e) => setChangelog(e.target.value)}
+                    placeholder="Release changelog…"
+                    className="h-9 rounded-xl border bg-background px-3 text-xs"
+                  />
+                  <div className="sm:col-span-3 flex justify-end">
+                    <PillButton type="submit" size="sm">
+                      Publish Version
+                    </PillButton>
+                  </div>
+                </form>
+              </div>
+            )}
 
             {selected.versions && selected.versions.length > 0 && (
               <div>
