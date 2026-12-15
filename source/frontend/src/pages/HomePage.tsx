@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Activity,
   ArrowLeft,
@@ -27,7 +27,7 @@ import { BrandLogo, PillButton, SeverityBadge, StatusBadge } from "@/components/
 import { AgentCoreScene } from "@/components/ap/AgentCoreScene";
 import { Footer } from "@/components/ap/Footer";
 import type { NavKey } from "@/layouts/ControlTowerLayout";
-import { publicGuardrailScan } from "@/services/api";
+import { apiHealth, publicGuardrailScan } from "@/services/api";
 
 const SCAN_PRESETS = [
   {
@@ -236,6 +236,13 @@ export function HomePage({
   } | null>(null);
   const [scanning, setScanning] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      void apiHealth().catch(() => {});
+    }, 800);
+    return () => window.clearTimeout(id);
+  }, []);
 
   const runPreviewScan = async (textToScan: string) => {
     setScanning(true);

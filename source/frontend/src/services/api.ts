@@ -99,7 +99,29 @@ async function rawFetchJson<T>(path: string, init: RequestInit = {}): Promise<T>
   }
   headers.set("x-workspace-id", currentSession.workspaceId);
 
-  const res = await fetch(`${API_BASE}/api/v1${path}`, { ...init, headers });
+  const timeoutMs = path.startsWith("/auth/") ? 45_000 : 30_000;
+  const controller = new AbortController();
+  const externalSignal = init.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+  }
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api/v1${path}`, { ...init, headers, signal: controller.signal });
+  } catch (err: any) {
+    if (err?.name === "AbortError") {
+      throw new Error("Server took too long to respond (Render cold start). Please retry in a moment.");
+    }
+    throw err;
+  } finally {
+    window.clearTimeout(timer);
+    if (externalSignal) externalSignal.removeEventListener("abort", onExternalAbort);
+  }
+
   const text = await res.text();
   let data: any = null;
   try {

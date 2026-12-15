@@ -87,6 +87,10 @@ export function openPostgresDatabase(connectionString: string): Db {
     connectionString,
     ssl: isLocal ? undefined : { rejectUnauthorized: false },
     max: 10,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
+    connectionTimeoutMillis: 10000,
+    idleTimeoutMillis: 30000,
   });
 
   return {

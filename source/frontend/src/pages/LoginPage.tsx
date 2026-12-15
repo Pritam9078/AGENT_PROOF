@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, Lock, ShieldCheck, UserPlus } from "lucide-react";
 import { BrandLogo, PillButton } from "@/components/ap/Kit";
-import { authApi, type AuthResponse } from "@/services/api";
+import { apiHealth, authApi, type AuthResponse } from "@/services/api";
 import { toast } from "sonner";
 
 const SECURITY_PILLARS = [
@@ -46,7 +46,23 @@ export function LoginPage({
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [slowWait, setSlowWait] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void apiHealth().catch(() => {});
+    void import("@/layouts/ControlTowerLayout");
+    void import("@/pages/OverviewPage");
+  }, []);
+
+  useEffect(() => {
+    if (!loading) {
+      setSlowWait(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowWait(true), 3000);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -210,7 +226,9 @@ export function LoginPage({
             <PillButton type="submit" disabled={loading} className="w-full justify-center py-2.5">
               {mode === "login" ? <KeyRound className="size-4" /> : <UserPlus className="size-4" />}
               {loading
-                ? "Verifying Credentials…"
+                ? slowWait
+                  ? "Waking Backend Server… Almost Ready"
+                  : "Verifying Credentials…"
                 : mode === "login"
                   ? "Sign In to Control Tower"
                   : "Create Account & Sign In"}

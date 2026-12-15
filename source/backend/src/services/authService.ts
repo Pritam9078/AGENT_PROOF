@@ -1,6 +1,10 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/client.js";
-import { hashPassword, sha256, verifyPassword } from "../core/hash.js";
+import {
+  hashPasswordAsync,
+  sha256,
+  verifyPasswordAsync,
+} from "../core/hash.js";
 import { newId } from "../core/ids.js";
 import { nowIso } from "../core/time.js";
 import { conflict, unauthorized } from "../core/errors.js";
@@ -56,26 +60,31 @@ export async function loginWithPassword(input: { email: string; password: string
   const normalizedEmail = input.email.trim().toLowerCase();
 
   const users = await db.all(
-    `SELECT * FROM workspace_users WHERE email = ? ORDER BY created_at ASC`,
+    `SELECT u.*, c.password_hash, c.salt
+     FROM workspace_users u
+     LEFT JOIN user_credentials c ON c.user_id = u.id
+     WHERE u.email = ?
+     ORDER BY u.created_at ASC`,
     [normalizedEmail],
   );
   const user =
     (input.workspaceId ? users.find((u) => u.workspace_id === input.workspaceId) : undefined) ?? users[0];
 
-  if (!user || user.status !== "active") {
+  if (!user || user.status !== "active" || !user.password_hash || !user.salt) {
     // Timing-safe dummy work so invalid emails do not bypass scrypt latency
-    hashPassword("dummy-password-check");
+    await hashPasswordAsync("dummy-password-check");
     throw unauthorized("Invalid email or password.");
   }
 
-  const cred = await db.get(`SELECT * FROM user_credentials WHERE user_id = ?`, [user.id]);
-  if (!cred || !verifyPassword(input.password, cred.password_hash, cred.salt)) {
+  const validPassword = await verifyPasswordAsync(input.password, user.password_hash, user.salt);
+  if (!validPassword) {
     throw unauthorized("Invalid email or password.");
   }
 
   const rawToken = `ap_tok_${crypto.randomBytes(24).toString("hex")}`;
   const tokenHash = sha256(rawToken);
-  const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
+  const expiresAtMs = Date.now() + SESSION_TTL_MS;
+  const expiresAt = new Date(expiresAtMs).toISOString();
   const sessionId = newId("ses");
 
   await db.run(
@@ -84,7 +93,31 @@ export async function loginWithPassword(input: { email: string; password: string
     [sessionId, tokenHash, user.id, user.workspace_id, expiresAt, nowIso()],
   );
 
-  await appendAuditEvent({
+  const role = user.role as RoleName;
+  const capabilities = ROLE_CAPABILITIES[role] ?? [];
+
+  if (env.NODE_ENV !== "test") {
+    const now = Date.now();
+    if (sessionCache.size > 500) sessionCache.clear();
+    sessionCache.set(tokenHash, {
+      sessionId,
+      userId: user.id,
+      name: user.name,
+      email: user.email,
+      role,
+      workspaceId: user.workspace_id,
+      capabilities,
+      sessionExpiresAtMs: expiresAtMs,
+      cachedUntilMs: now + AUTH_CACHE_TTL_MS,
+    });
+    if (membershipCache.size > 500) membershipCache.clear();
+    membershipCache.set(`${normalizedEmail}::${user.workspace_id}`, {
+      value: { id: String(user.id), role },
+      cachedUntilMs: now + AUTH_CACHE_TTL_MS,
+    });
+  }
+
+  const auditPromise = appendAuditEvent({
     workspaceId: user.workspace_id,
     actorType: "user",
     actorName: user.name,
@@ -94,6 +127,11 @@ export async function loginWithPassword(input: { email: string; password: string
     outcome: "allow",
     detail: { email: user.email, role: user.role },
   });
+  if (env.NODE_ENV === "test") {
+    await auditPromise;
+  } else {
+    void auditPromise.catch(() => {});
+  }
 
   return {
     token: rawToken,
@@ -102,10 +140,10 @@ export async function loginWithPassword(input: { email: string; password: string
       id: user.id,
       name: user.name,
       email: user.email,
-      role: user.role as RoleName,
+      role,
       workspaceId: user.workspace_id,
     },
-    capabilities: ROLE_CAPABILITIES[user.role as RoleName] ?? [],
+    capabilities,
   };
 }
 
@@ -135,13 +173,13 @@ export async function registerOperator(input: {
     [userId, wsId, input.name.trim(), normalizedEmail, ts],
   );
 
-  const { hash, salt } = hashPassword(input.password);
+  const { hash, salt } = await hashPasswordAsync(input.password);
   await db.run(
     `INSERT INTO user_credentials (user_id, password_hash, salt, updated_at) VALUES (?, ?, ?, ?)`,
     [userId, hash, salt, ts],
   );
 
-  await appendAuditEvent({
+  const regAudit = appendAuditEvent({
     workspaceId: wsId,
     actorType: "user",
     actorName: input.name.trim(),
@@ -151,6 +189,11 @@ export async function registerOperator(input: {
     outcome: "allow",
     detail: { email: normalizedEmail, role: "operator" },
   });
+  if (env.NODE_ENV === "test") {
+    await regAudit;
+  } else {
+    void regAudit.catch(() => {});
+  }
 
   return loginWithPassword({ email: normalizedEmail, password: input.password, workspaceId: wsId });
 }
@@ -245,11 +288,11 @@ export async function changeOwnPassword(input: {
 }) {
   const db = getDb();
   const cred = await db.get(`SELECT * FROM user_credentials WHERE user_id = ?`, [input.userId]);
-  if (!cred || !verifyPassword(input.currentPassword, cred.password_hash, cred.salt)) {
+  if (!cred || !(await verifyPasswordAsync(input.currentPassword, cred.password_hash, cred.salt))) {
     throw unauthorized("Current password is incorrect.");
   }
 
-  const { hash, salt } = hashPassword(input.newPassword);
+  const { hash, salt } = await hashPasswordAsync(input.newPassword);
   await db.run(`UPDATE user_credentials SET password_hash = ?, salt = ?, updated_at = ? WHERE user_id = ?`, [
     hash,
     salt,
